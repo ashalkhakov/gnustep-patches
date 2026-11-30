@@ -932,6 +932,21 @@ a line of the comment it edits. Every patch here applies, in order, to
 those masters and to libs-gui 732c2d8. On libs-base c1dbf57 with every
 libs-base patch, NSDate (101), NSDateFormatter (418), NSNumberFormatter
 (153), NSCalendar (587) and NSCalendarDate (187) pass.
+Added on 2026-11-30 for Logbook's asset page (a car's fuel cleared, saved
+as "" on Linux, so the rule that a car uses a fuel did not see it gone):
+`textfield-binding-nil-for-empty`. A text field bound with NSValueBinding
+gave its bound object an empty string for a cleared field. On macOS 15 the
+bound key is set to nil, with or without a formatter, whether editing ends
+by Return or by leaving the field, while the field's own -objectValue is
+still "": the conversion is the binding's. -[GSKeyValueBinding
+reverseTransformValue:withOptions:], which every path giving the bound
+object the field's value goes through, turns an NSTextField's empty string
+into nil before a value transformer sees it. Its test,
+`NSTextField/emptyValueBinding.m`, fails 1 of its 5 checks without the
+change and passes with it (libs-gui 0f05c42f4, every libs-gui patch
+applied); the rest of the suite fails the same 20 checks with and without
+it.
+
 Added on 2026-11-26 for Logbook's currency fields (a catalog's currency,
 typed into a combo box, saved as none on Linux): `combobox-typed-value`.
 NSComboBoxCell's -objectValue was the item chosen in its list, nil when
@@ -1800,6 +1815,7 @@ master 662f89071.
 | `window-sheet-api` | libs-gui | test | not sent yet | (none: RDLKit will use it from here) |
 | `window-sheet-async` | libs-gui | test | not sent yet (after `window-sheet-api`) | (none: Logbook's sheets go on from here) |
 | `combobox-typed-value` | libs-gui | test | not sent yet | (none: Logbook's currency fields use it from here) |
+| `textfield-binding-nil-for-empty` | libs-gui | test | not sent yet | (none: Logbook's asset page uses it from here) |
 | `colorspace-srgb` | libs-gui | test | not sent yet | (none: RDLKit will use it from here) |
 | `cgrectunion-size` | libs-opal | none | [#71](https://github.com/gnustep/libs-opal/pull/71) | GSXFormsKit |
 | `freetype-advance-without-size` | libs-opal | test | [#72](https://github.com/gnustep/libs-opal/pull/72) | (none: XFormsKit uses it from here) |
