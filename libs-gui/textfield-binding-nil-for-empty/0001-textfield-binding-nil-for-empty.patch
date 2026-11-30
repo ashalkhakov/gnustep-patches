@@ -1,0 +1,166 @@
+From 0e2be30e22f436291feb2df6ef5b1db4f03607af Mon Sep 17 00:00:00 2001
+From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
+Date: Mon, 30 Nov 2026 09:16:41 +0000
+Subject: [PATCH] Bindings: a text field left empty gives its bound object nil
+
+A text field bound with NSValueBinding gave the bound object an empty
+string when its text was cleared, where AppKit gives nil.  An empty
+field means no value: an optional attribute cleared in a form should be
+unset, not set to "", and code that checks for a missing value with
+nil sees it as set.
+
+On macOS 15, for a field bound to a key of a plain object, with and
+without a formatter: clearing the text and ending editing (by Return,
+or by leaving the field) sets the key to nil, while the field's own
+-objectValue is still "".  So the conversion belongs to the binding,
+not to the cell.
+
+-[GSKeyValueBinding reverseTransformValue:withOptions:] now turns an
+empty string from an NSTextField into nil before any value transformer
+sees it.  Every path that gives the bound object the field's value goes
+through it: -sendAction:to:, continuous updates, and validation of the
+value before it is set.
+
+Tests/gui/NSTextField/emptyValueBinding.m checks it; it fails without
+the change and passes with it.  The rest of the gui suite fails no
+differently than before.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ Source/NSKeyValueBinding.m                |  7 ++
+ Tests/gui/NSTextField/emptyValueBinding.m | 98 +++++++++++++++++++++++
+ 2 files changed, 105 insertions(+)
+ create mode 100644 Tests/gui/NSTextField/emptyValueBinding.m
+
+diff --git a/Source/NSKeyValueBinding.m b/Source/NSKeyValueBinding.m
+index 12ba76601..1e695c107 100644
+--- a/Source/NSKeyValueBinding.m
++++ b/Source/NSKeyValueBinding.m
+@@ -44,6 +44,7 @@
+ #import <Foundation/NSLock.h>
+ 
+ #import "AppKit/NSKeyValueBinding.h"
++#import "AppKit/NSTextField.h"
+ #import "GSBindingHelpers.h"
+ #import "GSFastEnumeration.h"
+ 
+@@ -503,6 +504,12 @@ void GSBindingInvokeAction(NSString *targetKey, NSString *argumentKey,
+   NSString *valueTransformerName;
+   NSValueTransformer *valueTransformer;
+ 
++  if ([src isKindOfClass: [NSTextField class]]
++    && [value isKindOfClass: [NSString class]] && [value length] == 0)
++    {
++      value = nil;
++    }
++
+   valueTransformerName = [options objectForKey:
+     NSValueTransformerNameBindingOption];
+   if (valueTransformerName != nil)
+diff --git a/Tests/gui/NSTextField/emptyValueBinding.m b/Tests/gui/NSTextField/emptyValueBinding.m
+new file mode 100644
+index 000000000..2e386bc30
+--- /dev/null
++++ b/Tests/gui/NSTextField/emptyValueBinding.m
+@@ -0,0 +1,98 @@
++/* A text field's value binding gives the bound object nil, not an empty
++   string, for a field whose text was cleared, as it does on macOS: an
++   attribute left empty is one with no value.  With a formatter the
++   formatter's object for the empty text is given instead.  A window and a
++   field editor are needed, so the set keeps the usual backend skip
++   guard. */
++#include "Testing.h"
++
++#include <Foundation/NSAutoreleasePool.h>
++#include <Foundation/NSNumberFormatter.h>
++
++#include <AppKit/NSApplication.h>
++#include <AppKit/NSKeyValueBinding.h>
++#include <AppKit/NSTextField.h>
++#include <AppKit/NSTextView.h>
++#include <AppKit/NSWindow.h>
++
++@interface Holder : NSObject
++{
++@public
++  id value;
++}
++- (id) value;
++- (void) setValue: (id)anObject;
++@end
++
++@implementation Holder
++- (id) value
++{
++  return value;
++}
++- (void) setValue: (id)anObject
++{
++  ASSIGN(value, anObject);
++}
++- (void) dealloc
++{
++  RELEASE(value);
++  [super dealloc];
++}
++@end
++
++/* The field edited to text, its editing ended with Return. */
++static void
++edit(NSWindow *win, NSTextField *field, NSString *text)
++{
++  NSText *editor;
++
++  [win makeFirstResponder: field];
++  editor = [field currentEditor];
++  [editor setString: text];
++  [(NSTextView *)editor didChangeText];
++  [(NSTextView *)editor insertNewline: nil];
++}
++
++int
++main(int argc, const char **argv)
++{
++  NSWindow *win;
++  NSTextField *field;
++  Holder *model;
++
++  START_SET("NSTextField value binding of a cleared field")
++
++  NS_DURING
++    [NSApplication sharedApplication];
++  NS_HANDLER
++    if ([[localException name] isEqualToString: NSInternalInconsistencyException])
++      SKIP("It looks like GNUstep backend is not yet installed")
++  NS_ENDHANDLER
++
++  win = AUTORELEASE([[NSWindow alloc]
++    initWithContentRect: NSMakeRect(0, 0, 200, 60)
++              styleMask: NSTitledWindowMask
++                backing: NSBackingStoreBuffered
++                  defer: NO]);
++  [win makeKeyAndOrderFront: nil];
++
++  model = AUTORELEASE([[Holder alloc] init]);
++  [model setValue: @"Petrol"];
++  field = AUTORELEASE([[NSTextField alloc] initWithFrame: NSMakeRect(10, 10, 180, 22)]);
++  [[win contentView] addSubview: field];
++  [field bind: NSValueBinding toObject: model withKeyPath: @"value" options: nil];
++
++  edit(win, field, @"Diesel");
++  PASS_EQUAL([model value], @"Diesel", "a field's text is the bound value");
++  edit(win, field, @"");
++  PASS([model value] == nil, "a field cleared gives the bound object nil, not an empty string");
++  edit(win, field, @"Petrol");
++  PASS_EQUAL([model value], @"Petrol", "and its text again once typed");
++  PASS_EQUAL([field stringValue], @"Petrol", "the field shows it");
++
++  [model setValue: nil];
++  PASS_EQUAL([field stringValue], @"", "a nil value shows as an empty field");
++
++  END_SET("NSTextField value binding of a cleared field")
++  return 0;
++}
+-- 
+2.43.0
+
