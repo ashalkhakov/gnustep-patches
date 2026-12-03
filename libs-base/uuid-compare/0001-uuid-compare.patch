@@ -1,0 +1,150 @@
+From 132cb7f4cf0d46e23da463b127bd36a429d7cbc7 Mon Sep 17 00:00:00 2001
+From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
+Date: Thu, 3 Dec 2026 06:22:02 +0000
+Subject: [PATCH] NSUUID: add -compare:, ordering by the UUID's bytes
+
+macOS 12 and iOS 15 added -[NSUUID compare:], which orders two UUIDs by
+their 16 bytes compared as unsigned (memcmp).  Without it an NSUUID
+falls back to NSObject's deprecated -compare:, which orders by address,
+so sorting UUIDs gives an arbitrary order, and NSPredicate's ordered
+comparisons on them (SELF > %@) give arbitrary answers.
+
+Core Data stores order UUID attributes this way, and code that pages
+through objects by a UUID key (key > last key, sorted by key) relies on
+the in-memory order agreeing with the store's.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ Headers/Foundation/NSUUID.h |  3 ++
+ Source/NSUUID.m             | 11 +++++
+ Tests/base/NSUUID/compare.m | 82 +++++++++++++++++++++++++++++++++++++
+ 3 files changed, 96 insertions(+)
+ create mode 100644 Tests/base/NSUUID/compare.m
+
+diff --git a/Headers/Foundation/NSUUID.h b/Headers/Foundation/NSUUID.h
+index 5451ca7..7c0c92c 100644
+--- a/Headers/Foundation/NSUUID.h
++++ b/Headers/Foundation/NSUUID.h
+@@ -55,6 +55,9 @@ GS_EXPORT_CLASS
+ - (instancetype) initWithUUIDBytes: (gsuuid_t)bytes;
+ - (NSString *) UUIDString;
+ - (void) getUUIDBytes: (gsuuid_t)bytes;
++#if OS_API_VERSION(MAC_OS_VERSION_12_0, GS_API_LATEST)
++- (NSComparisonResult) compare: (NSUUID *)otherUUID;
++#endif
+ 
+ @end
+ 
+diff --git a/Source/NSUUID.m b/Source/NSUUID.m
+index f4f31aa..f31823c 100644
+--- a/Source/NSUUID.m
++++ b/Source/NSUUID.m
+@@ -117,6 +117,17 @@ static const int UUIDByteCount = 16;
+   return (comparison == 0) ? YES : NO;
+ }
+ 
++- (NSComparisonResult) compare: (NSUUID *)other
++{
++  int comparison = memcmp(self->uuid, other->uuid, UUIDByteCount);
++
++  if (comparison < 0)
++    {
++      return NSOrderedAscending;
++    }
++  return (comparison > 0) ? NSOrderedDescending : NSOrderedSame;
++}
++
+ - (NSUInteger) hash
+ {
+   // more expensive than casting but that's not alignment-safe
+diff --git a/Tests/base/NSUUID/compare.m b/Tests/base/NSUUID/compare.m
+new file mode 100644
+index 0000000..52879b3
+--- /dev/null
++++ b/Tests/base/NSUUID/compare.m
+@@ -0,0 +1,82 @@
++#include <Foundation/NSArray.h>
++#include <Foundation/NSAutoreleasePool.h>
++#include <Foundation/NSPredicate.h>
++#include <Foundation/NSString.h>
++#include <Foundation/NSUUID.h>
++#include <string.h>
++#include "Testing.h"
++
++static BOOL
++inByteOrder(NSArray *uuids)
++{
++  NSUInteger i;
++
++  for (i = 1; i < [uuids count]; i++)
++    {
++      gsuuid_t a;
++      gsuuid_t b;
++
++      [[uuids objectAtIndex: i - 1] getUUIDBytes: a];
++      [[uuids objectAtIndex: i] getUUIDBytes: b];
++      if (memcmp(a, b, sizeof(gsuuid_t)) > 0)
++        {
++          return NO;
++        }
++    }
++  return YES;
++}
++
++int main(int argc, char **argv)
++{
++  NSAutoreleasePool *arp = [NSAutoreleasePool new];
++  gsuuid_t topBytes = {
++    0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x40, 0x00,
++    0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
++  gsuuid_t highBytes = {
++    0x7f, 0xff, 0xff, 0xff, 0xff, 0xff, 0x4f, 0xff,
++    0xbf, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
++  gsuuid_t lastBytes = {
++    0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x40, 0x00,
++    0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02 };
++  gsuuid_t lowBytes = {
++    0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x40, 0x00,
++    0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01 };
++  NSUUID *top = AUTORELEASE([[NSUUID alloc] initWithUUIDBytes: topBytes]);
++  NSUUID *high = AUTORELEASE([[NSUUID alloc] initWithUUIDBytes: highBytes]);
++  NSUUID *last = AUTORELEASE([[NSUUID alloc] initWithUUIDBytes: lastBytes]);
++  NSUUID *low = AUTORELEASE([[NSUUID alloc] initWithUUIDBytes: lowBytes]);
++  NSUUID *same = AUTORELEASE([[NSUUID alloc] initWithUUIDString: [low UUIDString]]);
++  NSMutableArray *random = [NSMutableArray array];
++  NSArray *sorted;
++  NSPredicate *after;
++  int i;
++
++  PASS([low compare: same] == NSOrderedSame,
++    "-compare: of equal UUIDs is NSOrderedSame");
++  PASS([low compare: last] == NSOrderedAscending,
++    "-compare: orders by the last byte when the rest are equal");
++  PASS([last compare: low] == NSOrderedDescending,
++    "-compare: is antisymmetric");
++  PASS([high compare: top] == NSOrderedAscending,
++    "-compare: compares bytes as unsigned");
++
++  sorted = [[NSArray arrayWithObjects: top, last, high, low, nil]
++    sortedArrayUsingSelector: @selector(compare:)];
++  PASS_EQUAL(sorted, ([NSArray arrayWithObjects: low, last, high, top, nil]),
++    "UUIDs sort by their bytes");
++
++  after = [NSPredicate predicateWithFormat: @"SELF > %@", last];
++  PASS_EQUAL([sorted filteredArrayUsingPredicate: after],
++    ([NSArray arrayWithObjects: high, top, nil]),
++    "a predicate compares UUIDs by their bytes");
++
++  for (i = 0; i < 200; i++)
++    {
++      [random addObject: [NSUUID UUID]];
++    }
++  PASS(inByteOrder([random sortedArrayUsingSelector: @selector(compare:)]),
++    "random UUIDs sort by their bytes");
++
++  [arp release];
++  return 0;
++}
+-- 
+2.43.0
+

@@ -932,6 +932,18 @@ a line of the comment it edits. Every patch here applies, in order, to
 those masters and to libs-gui 732c2d8. On libs-base c1dbf57 with every
 libs-base patch, NSDate (101), NSDateFormatter (418), NSNumberFormatter
 (153), NSCalendar (587) and NSCalendarDate (187) pass.
+Added on 2026-12-03 for Logbook's sync on GNUstep (every read longer than a
+page failed after the v0.8.0 upgrade: "Cannot compare objects of type NSUUID
+and NSUUID"): `uuid-compare`. NSUUID had no -compare:, which macOS 12 and
+iOS 15 have, ordering by the 16 bytes as unsigned (memcmp; on macOS 200,000
+random pairs agree with memcmp). An NSUUID fell back to NSObject's
+deprecated -compare:, which orders by address, so a sort by UUID gave an
+arbitrary order and NSPredicate's SELF > %@ an arbitrary answer.
+ODataService pages a read by key (Id > the last key sent) and Core Data
+evaluates such a predicate in memory for a context's pending objects.
+`NSUUID/compare.m` fails 6 of its 7 checks without the change and passes
+with it; on libs-base f37759c with every libs-base patch, NSUUID (33) and
+NSPredicate (462) pass.
 Added on 2026-11-30 for Logbook's asset page (a car's fuel cleared, saved
 as "" on Linux, so the rule that a car uses a fuel did not see it gone):
 `textfield-binding-nil-for-empty`. A text field bound with NSValueBinding
@@ -1827,6 +1839,7 @@ master 662f89071.
 | `windows-listening-socket-read` | libdispatch | none (GCDWebServer's Windows smoke test is the check: it listens but never accepts without it) | not sent yet | (none: the Windows stack uses it from here) |
 | `windows-walltime-timer` | libdispatch | test (`tests/dispatch_timer_wall.c`) | not sent yet | (none: WorkflowKit uses it from here) |
 | `uuid-secure-coding` | libs-base | test | not sent yet | (none: ODataKit's apps, Logbook first, use it from here) |
+| `uuid-compare` | libs-base | test | not sent yet | (none: Logbook's server uses it from here) |
 | `kvo-nested-value-kept` | libs-base | test | not sent yet | (none: Logbook uses it from here) |
 | `tablecolumn-binds-table` | libs-gui | test | not sent yet | (none: Logbook uses it from here) |
 | `thread-exit-after-atexit` | libs-base | test | not sent yet | (none: Logbook uses it from here) |
