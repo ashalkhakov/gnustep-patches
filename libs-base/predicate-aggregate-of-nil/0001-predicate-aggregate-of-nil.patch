@@ -1,4 +1,4 @@
-From 1d98cbaf0789372c9ef1a389b795cbe548f22027 Mon Sep 17 00:00:00 2001
+From 3999e3b7eed5d9a2f7ce5799820067b13abe87f8 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Mon, 19 Oct 2026 00:56:19 +0000
 Subject: [PATCH] NSPredicate: ANY, ALL and NONE of nil evaluate as of an empty
@@ -20,6 +20,8 @@ raises here.
 
 Tests/base/NSPredicate/aggregateOfNil.m fails 9 of its 11 checks
 without the change.
+
+Patch done with help of AI.
 ---
  Source/NSPredicate.m                    |  3 +-
  Tests/base/NSPredicate/aggregateOfNil.m | 70 +++++++++++++++++++++++++
@@ -27,10 +29,10 @@ without the change.
  create mode 100644 Tests/base/NSPredicate/aggregateOfNil.m
 
 diff --git a/Source/NSPredicate.m b/Source/NSPredicate.m
-index 5dbb60b..f90ac6f 100644
+index 5dbb60b30..f90ac6fd3 100644
 --- a/Source/NSPredicate.m
 +++ b/Source/NSPredicate.m
-@@ -1751,7 +1751,8 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1751,7 +1751,8 @@ - (BOOL) evaluateWithObject: (id)object
        NSEnumerator *e;
        id value;
  
@@ -42,7 +44,7 @@ index 5dbb60b..f90ac6f 100644
                        format: @"The left hand side for an ALL or ANY operator must be a collection"];
 diff --git a/Tests/base/NSPredicate/aggregateOfNil.m b/Tests/base/NSPredicate/aggregateOfNil.m
 new file mode 100644
-index 0000000..c3a6776
+index 000000000..c3a677620
 --- /dev/null
 +++ b/Tests/base/NSPredicate/aggregateOfNil.m
 @@ -0,0 +1,70 @@
@@ -117,5 +119,5 @@ index 0000000..c3a6776
 +  return 0;
 +}
 -- 
-2.43.0
+2.50.1 (Apple Git-155)
 

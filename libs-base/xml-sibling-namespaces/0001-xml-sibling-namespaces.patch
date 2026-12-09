@@ -1,4 +1,4 @@
-From 563b243ae7a865aac0b27ba8ef55d90ab49b48db Mon Sep 17 00:00:00 2001
+From 4df56c9fd9b63c86ee7a163f9da461d183418d32 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Tue, 10 Nov 2026 13:04:20 +0000
 Subject: [PATCH] NSXMLNode: each sibling of an inserted tree bound to the
@@ -29,6 +29,8 @@ model's URI and frees the document. On Windows (MSYS2 CLANG64, libxml2
 dies freeing the document) and passes with it. With libxml2 2.9 it
 passes either way. Tests/base/NSXMLElement, NSXMLNode and NSXMLDocument
 pass on Linux (150, 274 and 45 tests).
+
+Patch done with help of AI.
 ---
  Source/NSXMLNode.m                            |  2 +-
  .../base/NSXMLElement/prefixedAfterComment.m  | 45 +++++++++++++++++++
@@ -36,10 +38,10 @@ pass on Linux (150, 274 and 45 tests).
  create mode 100644 Tests/base/NSXMLElement/prefixedAfterComment.m
 
 diff --git a/Source/NSXMLNode.m b/Source/NSXMLNode.m
-index de95ac3..d53f24c 100644
+index de95ac3e7..d53f24c50 100644
 --- a/Source/NSXMLNode.m
 +++ b/Source/NSXMLNode.m
-@@ -95,7 +95,6 @@ cleanup_namespaces(xmlNodePtr node, xmlNsPtr ns)
+@@ -95,7 +95,6 @@
  	}
   
        cleanup_namespaces(node->children, ns);
@@ -47,7 +49,7 @@ index de95ac3..d53f24c 100644
        if (node->type == XML_ELEMENT_NODE)
          {
            cleanup_namespaces((xmlNodePtr)node->properties, ns);
-@@ -105,6 +104,7 @@ cleanup_namespaces(xmlNodePtr node, xmlNsPtr ns)
+@@ -105,6 +104,7 @@
            xmlFreeNsList(placeholders);
          }
      }
@@ -57,7 +59,7 @@ index de95ac3..d53f24c 100644
  /* Move one string of a node to the document the node is joining.
 diff --git a/Tests/base/NSXMLElement/prefixedAfterComment.m b/Tests/base/NSXMLElement/prefixedAfterComment.m
 new file mode 100644
-index 0000000..e9ac0ee
+index 000000000..e9ac0ee5b
 --- /dev/null
 +++ b/Tests/base/NSXMLElement/prefixedAfterComment.m
 @@ -0,0 +1,45 @@
@@ -107,5 +109,5 @@ index 0000000..e9ac0ee
 +  return 0;
 +}
 -- 
-2.43.0
+2.50.1 (Apple Git-155)
 

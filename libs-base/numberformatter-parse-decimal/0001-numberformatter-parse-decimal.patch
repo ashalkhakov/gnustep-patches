@@ -1,4 +1,4 @@
-From f0b38a09304c1486fce113c39edc67788933494a Mon Sep 17 00:00:00 2001
+From 980fd6c5b056162e8de45d244c33372f334a2eaa Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Mon, 19 Oct 2026 16:12:48 +0000
 Subject: [PATCH] Parse decimal numbers when a number formatter generates them
@@ -17,7 +17,7 @@ fraction and a grouped number in en_US's decimal style as decimal
 numbers equal to them, and refuses "abc"; 9 of its 10 checks fail
 without the change.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Patch done with help of AI.
 ---
  Source/NSNumberFormatter.m                  | 18 +++++--
  Tests/base/NSNumberFormatter/parseDecimal.m | 59 +++++++++++++++++++++
@@ -25,10 +25,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  create mode 100644 Tests/base/NSNumberFormatter/parseDecimal.m
 
 diff --git a/Source/NSNumberFormatter.m b/Source/NSNumberFormatter.m
-index 00aaa27..bd91ef9 100644
+index 00aaa27ce..bd91ef99f 100644
 --- a/Source/NSNumberFormatter.m
 +++ b/Source/NSNumberFormatter.m
-@@ -2021,7 +2021,8 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
+@@ -2021,7 +2021,8 @@ - (BOOL) getObjectValue: (out id *) anObject
    
    if (genDec)  // Generate decimal number?  This should be the default.
      {
@@ -38,7 +38,7 @@ index 00aaa27..bd91ef9 100644
        int32_t outLen;
        char outBuffer[BUFFER_SIZE];
        
-@@ -2035,6 +2036,19 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
+@@ -2035,6 +2036,19 @@ - (BOOL) getObjectValue: (out id *) anObject
            *anObject = [NSDecimalNumber decimalNumberWithString: outStr];
            result = YES;
          }
@@ -58,7 +58,7 @@ index 00aaa27..bd91ef9 100644
        else
          {
            if (error)
-@@ -2045,8 +2059,6 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
+@@ -2045,8 +2059,6 @@ - (BOOL) getObjectValue: (out id *) anObject
            *rangep = NSMakeRange (rangep->location, parsePos);
            result = NO;
          }
@@ -69,7 +69,7 @@ index 00aaa27..bd91ef9 100644
      {
 diff --git a/Tests/base/NSNumberFormatter/parseDecimal.m b/Tests/base/NSNumberFormatter/parseDecimal.m
 new file mode 100644
-index 0000000..016fe45
+index 000000000..016fe45eb
 --- /dev/null
 +++ b/Tests/base/NSNumberFormatter/parseDecimal.m
 @@ -0,0 +1,59 @@
@@ -133,5 +133,5 @@ index 0000000..016fe45
 +  return 0;
 +}
 -- 
-2.43.0
+2.50.1 (Apple Git-155)
 

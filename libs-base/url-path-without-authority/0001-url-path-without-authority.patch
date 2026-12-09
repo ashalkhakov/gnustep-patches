@@ -1,4 +1,4 @@
-From 54db0058e04b417ebc1c7c4ad3d2d87db8944126 Mon Sep 17 00:00:00 2001
+From cf6ec41d5b3ef553bc27d71008f884d03df3492a Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Sat, 7 Nov 2026 10:04:01 +0000
 Subject: [PATCH] NSURL: a <scheme>:/<path> URL has its path, as on macOS
@@ -24,6 +24,8 @@ still has no path.
 Tests/base/NSURL/path-without-authority.m checks each of these; its 23
 checks pass on macOS 15, and 10 of them fail without the fix (the set then
 aborts on the exception).
+
+Patch done with help of AI.
 ---
  Source/NSURL.m                            | 40 +++++++++++++-
  Tests/base/NSURL/path-without-authority.m | 63 +++++++++++++++++++++++
@@ -31,10 +33,10 @@ aborts on the exception).
  create mode 100644 Tests/base/NSURL/path-without-authority.m
 
 diff --git a/Source/NSURL.m b/Source/NSURL.m
-index ee46add..255b48d 100644
+index c536b7cb6..d211d814a 100644
 --- a/Source/NSURL.m
 +++ b/Source/NSURL.m
-@@ -107,6 +107,7 @@ extern int WSAAPI inet_pton(int , const char *, void *);
+@@ -107,6 +107,7 @@
  
  @interface	NSURL (GSPrivate)
  - (NSURL*) _URLBySettingPath: (NSString*)newPath; 
@@ -42,7 +44,7 @@ index ee46add..255b48d 100644
  @end
  
  @implementation	NSURL (GSPrivate)
-@@ -133,6 +134,31 @@ extern int WSAAPI inet_pton(int , const char *, void *);
+@@ -133,6 +134,31 @@ - (NSURL*) _URLBySettingPath: (NSString*)newPath
  	{
  	  params = [self parameterString];
  	}
@@ -74,7 +76,7 @@ index ee46add..255b48d 100644
  
        u = [[NSURL alloc] initWithScheme: [self scheme]
  				   user: [self user]
-@@ -207,6 +233,7 @@ typedef struct {
+@@ -207,6 +233,7 @@ - (NSString*) _requestPath: (BOOL)withoutQuery
    BOOL	emptyPath;
    BOOL	hasNoPath;
    BOOL	isGeneric;
@@ -82,7 +84,7 @@ index ee46add..255b48d 100644
    BOOL	isFile;
  } parsedURL;
  
-@@ -301,7 +328,7 @@ static char *buildURL(parsedURL *base, parsedURL *rel, BOOL standardize)
+@@ -301,7 +328,7 @@ - (NSString*) _requestPath: (BOOL)withoutQuery
        ptr += l;
        *ptr++ = ':';
      }
@@ -91,7 +93,7 @@ index ee46add..255b48d 100644
      || rel->user != 0 || rel->password != 0 || rel->host != 0 || rel->port != 0)
      {
        *ptr++ = '/';
-@@ -1274,9 +1301,15 @@ static NSUInteger	urlAlign;
+@@ -1279,9 +1306,15 @@ - (id) initWithString: (NSString*)aUrlString
  	      if (base != 0)
  		{
  		  buf->isGeneric = base->isGeneric;
@@ -107,7 +109,7 @@ index ee46add..255b48d 100644
  		  buf->pathIsAbsolute = YES;
  		  start++;
  		}
-@@ -2025,6 +2058,11 @@ static NSUInteger	urlAlign;
+@@ -2030,6 +2063,11 @@ - (NSString*) path
    return [self _pathWithEscapes: NO];
  }
  
@@ -121,7 +123,7 @@ index ee46add..255b48d 100644
    return [[self path] pathComponents];
 diff --git a/Tests/base/NSURL/path-without-authority.m b/Tests/base/NSURL/path-without-authority.m
 new file mode 100644
-index 0000000..a170e8b
+index 000000000..a170e8b6c
 --- /dev/null
 +++ b/Tests/base/NSURL/path-without-authority.m
 @@ -0,0 +1,63 @@
@@ -189,5 +191,5 @@ index 0000000..a170e8b
 +  return 0;
 +}
 -- 
-2.43.0
+2.50.1 (Apple Git-155)
 

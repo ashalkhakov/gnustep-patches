@@ -1,4 +1,4 @@
-From 6a66a3a526a540875dfdb4151b1fb982d13b488d Mon Sep 17 00:00:00 2001
+From 7d5089f99be116ae5eaf1b97a2c03613e1495c7b Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Fri, 16 Oct 2026 10:35:32 +0000
 Subject: [PATCH] NSValue: a nonretained object value is equal to another of
@@ -16,7 +16,7 @@ Compare and hash the pointers.  The test checks that values of distinct
 but equal objects stay apart, in a set too, and that values of one object
 are equal and hash alike.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Patch done with help of AI.
 ---
  Source/GSConcreteValueTemplate.m |  4 ++--
  Tests/base/NSValue/nonretained.m | 23 +++++++++++++++++++++++
@@ -24,10 +24,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  create mode 100644 Tests/base/NSValue/nonretained.m
 
 diff --git a/Source/GSConcreteValueTemplate.m b/Source/GSConcreteValueTemplate.m
-index 9e7fa12..2335013 100644
+index 9e7fa126b..2335013db 100644
 --- a/Source/GSConcreteValueTemplate.m
 +++ b/Source/GSConcreteValueTemplate.m
-@@ -144,7 +144,7 @@
+@@ -144,7 +144,7 @@ - (BOOL) isEqualToValue: (NSValue*)aValue
      {
        _dt	val = [aValue TYPE_METHOD];
  #if TYPE_ORDER == 0
@@ -36,7 +36,7 @@ index 9e7fa12..2335013 100644
  #elif TYPE_ORDER == 1
        if (data.x == val.x && data.y == val.y)
  	return YES;
-@@ -186,7 +186,7 @@
+@@ -186,7 +186,7 @@ - (BOOL) isEqualToValue: (NSValue*)aValue
  - (NSUInteger) hash
  {
  #if TYPE_ORDER == 0
@@ -47,7 +47,7 @@ index 9e7fa12..2335013 100644
      double d;
 diff --git a/Tests/base/NSValue/nonretained.m b/Tests/base/NSValue/nonretained.m
 new file mode 100644
-index 0000000..81809f8
+index 000000000..81809f8b0
 --- /dev/null
 +++ b/Tests/base/NSValue/nonretained.m
 @@ -0,0 +1,23 @@
@@ -75,5 +75,5 @@ index 0000000..81809f8
 +  return 0;
 +}
 -- 
-2.43.0
+2.50.1 (Apple Git-155)
 

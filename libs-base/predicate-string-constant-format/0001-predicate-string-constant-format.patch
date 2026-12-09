@@ -1,4 +1,4 @@
-From cc84012858c27c69bc3ac8249f72117a9476e127 Mon Sep 17 00:00:00 2001
+From d7d37cf33f391a11097a3f410ff464f0de967eb8 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Thu, 5 Nov 2026 14:57:35 +0000
 Subject: [PATCH] NSPredicate: a string constant's format is always a quoted
@@ -26,7 +26,7 @@ of its 9 checks fail.  functionAndFetch.m expected the bare string, with
 a comment that OS X quotes it; it now expects the quotes.  The rest of
 the NSPredicate tests and of the base suite pass as before.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Patch done with help of AI.
 ---
  Source/NSPredicate.m                          | 25 +++++++-
  Tests/base/NSPredicate/functionAndFetch.m     |  6 +-
@@ -35,10 +35,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  create mode 100644 Tests/base/NSPredicate/stringConstantFormat.m
 
 diff --git a/Source/NSPredicate.m b/Source/NSPredicate.m
-index 5dbb60b..c61f72b 100644
+index 5dbb60b30..c61f72b2b 100644
 --- a/Source/NSPredicate.m
 +++ b/Source/NSPredicate.m
-@@ -2462,11 +2462,30 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -2462,11 +2462,30 @@ - (NSString *) description
      }
    if ([_obj isKindOfClass: [NSString class]])
      {
@@ -73,7 +73,7 @@ index 5dbb60b..c61f72b 100644
      }
    else if ([_obj isKindOfClass: [NSDate class]])
 diff --git a/Tests/base/NSPredicate/functionAndFetch.m b/Tests/base/NSPredicate/functionAndFetch.m
-index e38a611..0cc9bc1 100644
+index e38a611a8..0cc9bc174 100644
 --- a/Tests/base/NSPredicate/functionAndFetch.m
 +++ b/Tests/base/NSPredicate/functionAndFetch.m
 @@ -113,11 +113,9 @@ int main(void)
@@ -92,7 +92,7 @@ index e38a611..0cc9bc1 100644
    PASS([e expressionType] == NSFunctionExpressionType,
 diff --git a/Tests/base/NSPredicate/stringConstantFormat.m b/Tests/base/NSPredicate/stringConstantFormat.m
 new file mode 100644
-index 0000000..251e477
+index 000000000..251e4777f
 --- /dev/null
 +++ b/Tests/base/NSPredicate/stringConstantFormat.m
 @@ -0,0 +1,63 @@
@@ -160,5 +160,5 @@ index 0000000..251e477
 +  return 0;
 +}
 -- 
-2.43.0
+2.50.1 (Apple Git-155)
 

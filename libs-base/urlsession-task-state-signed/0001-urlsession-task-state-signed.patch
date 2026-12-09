@@ -1,4 +1,4 @@
-From 0e95770b83bcad99c36fd36200b6b4ced5a86809 Mon Sep 17 00:00:00 2001
+From 9464b9b564f662489302bb75ff0a267a08b83949 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Tue, 20 Oct 2026 02:12:29 +0500
 Subject: [PATCH] Make NSURLSessionTaskState signed, as in Foundation
@@ -31,7 +31,7 @@ buttons and asks them their state no longer prints the warnings, and no
 object in libs-gui other than NSSwitch's (whose own type is fixed in
 libs-gui) sends -state with an unsigned return type any more.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Patch done with help of AI.
 ---
  Headers/Foundation/NSURLSession.h   |  2 +-
  Tests/base/NSURLSession/taskState.m | 28 ++++++++++++++++++++++++++++

@@ -1,4 +1,4 @@
-From 502a0768465b4717b3edd695efdde1a1eb633646 Mon Sep 17 00:00:00 2001
+From 325e16710a04d19c1260580c4af18961b1788b4d Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Wed, 28 Oct 2026 21:19:23 +0500
 Subject: [PATCH] NSNotificationQueue: a thread's queues unregistered in any
@@ -35,7 +35,7 @@ Patch done with help of AI.
  create mode 100644 Tests/base/NSNotificationQueue/unregister.m
 
 diff --git a/Source/NSNotificationQueue.m b/Source/NSNotificationQueue.m
-index 6c6abde..87819e1 100644
+index 6c6abde99..87819e12e 100644
 --- a/Source/NSNotificationQueue.m
 +++ b/Source/NSNotificationQueue.m
 @@ -127,6 +127,7 @@ + (void) unregisterQueue: (NSNotificationQueue*)q
@@ -60,10 +60,10 @@ index 6c6abde..87819e1 100644
  }
 diff --git a/Tests/base/NSNotificationQueue/TestInfo b/Tests/base/NSNotificationQueue/TestInfo
 new file mode 100644
-index 0000000..e69de29
+index 000000000..e69de29bb
 diff --git a/Tests/base/NSNotificationQueue/unregister.m b/Tests/base/NSNotificationQueue/unregister.m
 new file mode 100644
-index 0000000..f65300e
+index 000000000..f65300e3e
 --- /dev/null
 +++ b/Tests/base/NSNotificationQueue/unregister.m
 @@ -0,0 +1,79 @@

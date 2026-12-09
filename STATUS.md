@@ -1729,6 +1729,34 @@ testAFlowIsPlayedOverTheSample passes on Linux; it failed without them.
 The NSTableView suite passes 98 checks with every libs-gui patch here on
 master 662f89071.
 
+Sent from 2026-12-09, a few at a time so as not to swamp the
+maintainers: about three open on libs-base at once, the next sent only
+when earlier ones are merged or reviewed.  Each was proven alone on
+libs-base master cc09f3f in a fresh container: its test fails without it
+and its test directory passes with it.  Their commits say "Patch done
+with help of AI." and carry no Claude trailer.  First
+[#923](https://github.com/gnustep/libs-base/pull/923)
+(`nonretained-value-identity`),
+[#924](https://github.com/gnustep/libs-base/pull/924)
+(`urlsession-task-state-signed`) and
+[#925](https://github.com/gnustep/libs-base/pull/925)
+(`xml-attributes-dictionary-strings`).  Ready, in this order:
+`uuid-secure-coding`, `xml-sibling-namespaces`,
+`compound-predicate-empty-format`, `urlsession-lowercase-location`,
+`locale-currency-name`, `nsdate-small-date-tag`,
+`predicate-aggregate-of-nil`, `numberformatter-parse-decimal`,
+`nsbundle-library-major-version`, `predicate-ordering-without-compare`,
+`thread-exit-after-atexit`, `notificationqueue-unregister`,
+`bplist-collections-by-identity`, `predicate-string-constant-format`,
+`uuid-compare`, `url-path-without-authority`.
+
+`xml-remove-namespace-in-use` is not one on its own: on master its own
+test still fails one check (an attribute's URI) unless
+`xml-detached-namespaces` is applied first.  With both, and with
+`xml-set-namespaces-in-use` on top, the NSXMLElement, NSXMLNode and
+NSXMLDocument tests pass 488, and the last fails 7 of its 8 checks
+without its own change.  The three go together, in that order.
+
 | Fix | Upstream | Test | PR | Carried by |
 | --- | --- | --- | --- | --- |
 | `autoreleased-return-value` | libobjc2 | test | [#426](https://github.com/gnustep/libobjc2/pull/426) closed unmerged | (none: ODataStore works around it) |
@@ -1744,11 +1772,11 @@ master 662f89071.
 | `windows-near-far` | libs-base | test | not sent yet | (none: ORMKit on Windows uses it from here) |
 | `framework-dll-install-build-dir` | tools-make | none (NOTES.md has the reproduction) | not sent yet | (none: UDCodeKit's Windows install uses it from here) |
 | `collection-copy-is-shallow` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
-| `nonretained-value-identity` | libs-base | test | not sent yet | (none: ORMKit uses it from here) |
+| `nonretained-value-identity` | libs-base | test | [#923](https://github.com/gnustep/libs-base/pull/923) | (none: ORMKit uses it from here) |
 | `xml-detached-namespaces` | libs-base | test | not sent yet | (none: ORMKit uses it from here) |
-| `xml-remove-namespace-in-use` | libs-base | test | not sent yet | (none: ORMKit uses it from here) |
+| `xml-remove-namespace-in-use` | libs-base | test | not sent yet (after `xml-detached-namespaces`) | (none: ORMKit uses it from here) |
 | `xml-set-namespaces-in-use` | libs-base | test | not sent yet (after `xml-remove-namespace-in-use`) | (none: WorkflowKit's BPMN editor uses it from here) |
-| `xml-attributes-dictionary-strings` | libs-base | test | not sent yet | (none: ORMKit's tests use it from here) |
+| `xml-attributes-dictionary-strings` | libs-base | test | [#925](https://github.com/gnustep/libs-base/pull/925) | (none: ORMKit's tests use it from here) |
 | `formatter-keyed-attributes` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
 | `numberformatter-parse-decimal` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
 | `keyed-archive-value-classes` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
@@ -1821,7 +1849,7 @@ master 662f89071.
 | `scrollview-nib-document-origin` | libs-gui | test | not sent yet | (none: RDLKit will use it from here) |
 | `splitview-set-position-bounds` | libs-gui | test | not sent yet | (none: RDLKit will use it from here) |
 | `control-state-value-signed` | libs-gui | test | not sent yet | (none: RDLKit will use it from here) |
-| `urlsession-task-state-signed` | libs-base | test | not sent yet | (none: RDLKit will use it from here) |
+| `urlsession-task-state-signed` | libs-base | test | [#924](https://github.com/gnustep/libs-base/pull/924) | (none: RDLKit will use it from here) |
 | `cairo-window-surface-termination` | libs-back | test | not sent yet | (none: RDLKit will use it from here) |
 | `pasteboard-clear-contents` | libs-gui | test | not sent yet | (none: RDLKit will use it from here) |
 | `window-sheet-api` | libs-gui | test | not sent yet | (none: RDLKit will use it from here) |
