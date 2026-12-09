@@ -1,4 +1,4 @@
-From 4df56c9fd9b63c86ee7a163f9da461d183418d32 Mon Sep 17 00:00:00 2001
+From 6f486602677c7d4369ef8fe9fd7f56eadd09e437 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Tue, 10 Nov 2026 13:04:20 +0000
 Subject: [PATCH] NSXMLNode: each sibling of an inserted tree bound to the
