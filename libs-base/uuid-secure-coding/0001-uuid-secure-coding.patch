@@ -1,4 +1,4 @@
-From 73cc83c538fc937ffd8e1eba0eec34648f19da06 Mon Sep 17 00:00:00 2001
+From a7b8829dbc304800c37d2af22a873634be33f8ff Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Wed, 21 Oct 2026 11:14:14 +0000
 Subject: [PATCH] NSUUID supports secure coding
