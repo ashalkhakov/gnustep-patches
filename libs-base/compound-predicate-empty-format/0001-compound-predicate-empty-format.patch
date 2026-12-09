@@ -1,4 +1,4 @@
-From d4254b535acda154c7ee939fa3ea07d90d11d30c Mon Sep 17 00:00:00 2001
+From df9769ad1d5ff2f62cd578c2fde5e8fa3ec78e8e Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Thu, 5 Nov 2026 19:21:14 +0000
 Subject: [PATCH] NSCompoundPredicate: an AND or an OR of nothing is written
