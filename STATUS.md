@@ -1750,6 +1750,10 @@ with help of AI." and carry no Claude trailer.  First
 `bplist-collections-by-identity`, `predicate-string-constant-format`,
 `uuid-compare`, `url-path-without-authority`.
 
+`urlsession-task-state-signed` left on 2026-12-09: rfm closed #924 and
+applied the same change himself, 2e2c50165 ("Fix for #924"), without the
+test; our header change reverse-applies to master.  Nothing carried a copy.
+
 `xml-remove-namespace-in-use` is not one on its own: on master its own
 test still fails one check (an attribute's URI) unless
 `xml-detached-namespaces` is applied first.  With both, and with
@@ -1849,7 +1853,6 @@ without its own change.  The three go together, in that order.
 | `scrollview-nib-document-origin` | libs-gui | test | not sent yet | (none: RDLKit will use it from here) |
 | `splitview-set-position-bounds` | libs-gui | test | not sent yet | (none: RDLKit will use it from here) |
 | `control-state-value-signed` | libs-gui | test | not sent yet | (none: RDLKit will use it from here) |
-| `urlsession-task-state-signed` | libs-base | test | [#924](https://github.com/gnustep/libs-base/pull/924) | (none: RDLKit will use it from here) |
 | `cairo-window-surface-termination` | libs-back | test | not sent yet | (none: RDLKit will use it from here) |
 | `pasteboard-clear-contents` | libs-gui | test | not sent yet | (none: RDLKit will use it from here) |
 | `window-sheet-api` | libs-gui | test | not sent yet | (none: RDLKit will use it from here) |
