@@ -1898,7 +1898,7 @@ without its own change.  The three go together, in that order.
 | `splitview-adjust-last-subview` | libs-gui | test | not sent yet | (none: FreeCoreData's ModelBuilder uses it from here) |
 | `menu-update-delegate-once` | libs-gui | test | not sent yet | (none: FreeCoreData's ModelBuilder uses it from here) |
 | `predicate-editor-criteria` | libs-gui | test | not sent yet | (none: FreeCoreData's ModelBuilder uses it from here) |
-| `xml-sibling-namespaces` | libs-base | test (fails only with libxml2 2.12 or newer: Windows) | [#927](https://github.com/gnustep/libs-base/pull/927) | (none: ORMKit's XForms documents on Windows use it from here) |
+| `xml-sibling-namespaces` | libs-base | test | [#927](https://github.com/gnustep/libs-base/pull/927) | (none: ORMKit's XForms documents on Windows use it from here) |
 | `nsbundle-library-major-version` | libs-base | test | not sent yet | (none: WorkflowKit's installed library finds its model with it; Logbook's server first) |
 | `predicate-string-constant-format` | libs-base | test | not sent yet | (none: FreeCoreData's ModelBuilder uses it from here) |
 | `compound-predicate-empty-format` | libs-base | test | [#928](https://github.com/gnustep/libs-base/pull/928) | (none: FreeCoreData's ModelBuilder and ODataKit's Workbench use it from here) |
