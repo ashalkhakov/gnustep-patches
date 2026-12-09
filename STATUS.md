@@ -1754,6 +1754,13 @@ with help of AI." and carry no Claude trailer.  First
 applied the same change himself, 2e2c50165 ("Fix for #924"), without the
 test; our header change reverse-applies to master.  Nothing carried a copy.
 
+`nonretained-value-identity` ([#923](https://github.com/gnustep/libs-base/pull/923),
+f0bfe58a8) and `xml-attributes-dictionary-strings`
+([#925](https://github.com/gnustep/libs-base/pull/925), 2eb17fa87) were merged
+unchanged on 2026-12-09 and have left; both reverse-apply to master.
+Nothing carried a copy.  `uuid-secure-coding` was sent next, as
+[#926](https://github.com/gnustep/libs-base/pull/926), rebased onto that master.
+
 `xml-remove-namespace-in-use` is not one on its own: on master its own
 test still fails one check (an attribute's URI) unless
 `xml-detached-namespaces` is applied first.  With both, and with
@@ -1776,11 +1783,9 @@ without its own change.  The three go together, in that order.
 | `windows-near-far` | libs-base | test | not sent yet | (none: ORMKit on Windows uses it from here) |
 | `framework-dll-install-build-dir` | tools-make | none (NOTES.md has the reproduction) | not sent yet | (none: UDCodeKit's Windows install uses it from here) |
 | `collection-copy-is-shallow` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
-| `nonretained-value-identity` | libs-base | test | [#923](https://github.com/gnustep/libs-base/pull/923) | (none: ORMKit uses it from here) |
 | `xml-detached-namespaces` | libs-base | test | not sent yet | (none: ORMKit uses it from here) |
 | `xml-remove-namespace-in-use` | libs-base | test | not sent yet (after `xml-detached-namespaces`) | (none: ORMKit uses it from here) |
 | `xml-set-namespaces-in-use` | libs-base | test | not sent yet (after `xml-remove-namespace-in-use`) | (none: WorkflowKit's BPMN editor uses it from here) |
-| `xml-attributes-dictionary-strings` | libs-base | test | [#925](https://github.com/gnustep/libs-base/pull/925) | (none: ORMKit's tests use it from here) |
 | `formatter-keyed-attributes` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
 | `numberformatter-parse-decimal` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
 | `keyed-archive-value-classes` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
@@ -1869,7 +1874,7 @@ without its own change.  The three go together, in that order.
 | `mingw-blocksruntime-name` | libdispatch | none (libdispatch.dll does not load on MinGW; the Windows stack check is the test) | not sent yet | (none: the Windows stack uses it from here) |
 | `windows-listening-socket-read` | libdispatch | none (GCDWebServer's Windows smoke test is the check: it listens but never accepts without it) | not sent yet | (none: the Windows stack uses it from here) |
 | `windows-walltime-timer` | libdispatch | test (`tests/dispatch_timer_wall.c`) | not sent yet | (none: WorkflowKit uses it from here) |
-| `uuid-secure-coding` | libs-base | test | not sent yet | (none: ODataKit's apps, Logbook first, use it from here) |
+| `uuid-secure-coding` | libs-base | test | [#926](https://github.com/gnustep/libs-base/pull/926) | (none: ODataKit's apps, Logbook first, use it from here) |
 | `uuid-compare` | libs-base | test | not sent yet | (none: Logbook's server uses it from here) |
 | `kvo-nested-value-kept` | libs-base | test | not sent yet | (none: Logbook uses it from here) |
 | `tablecolumn-binds-table` | libs-gui | test | not sent yet | (none: Logbook uses it from here) |
