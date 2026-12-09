@@ -1,4 +1,4 @@
-From a475613a2ea2cbfb24db0672938d50ff6f099d53 Mon Sep 17 00:00:00 2001
+From 9885a66f53949c3fe5a3d4e2c1430d97f67c8dd2 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Sat, 31 Oct 2026 01:14:18 +0500
 Subject: [PATCH] NSPropertyList: a binary property list's collections told
@@ -32,10 +32,10 @@ Patch done with help of AI.
  create mode 100644 Tests/base/NSPropertyList/bplist-many-dictionaries.m
 
 diff --git a/Source/NSPropertyList.m b/Source/NSPropertyList.m
-index bf3edd4..91d4645 100644
+index 883aa0861..2bb95fcf6 100644
 --- a/Source/NSPropertyList.m
 +++ b/Source/NSPropertyList.m
-@@ -3618,6 +3618,30 @@ - (id) objectAtIndex: (NSUInteger)index
+@@ -3622,6 +3622,30 @@ - (id) objectAtIndex: (NSUInteger)index
  #undef POP_OBJ
  @end
  
@@ -66,7 +66,7 @@ index bf3edd4..91d4645 100644
  /* Test two items for equality ... both are objects.
   * If either is an NSNumber, we insist that they are the same class
   * so that numbers with the same numeric value but different classes
-@@ -3630,6 +3654,14 @@ - (id) objectAtIndex: (NSUInteger)index
+@@ -3634,6 +3658,14 @@ - (id) objectAtIndex: (NSUInteger)index
    id	o1 = (id)item1;
    id	o2 = (id)item2;
  
@@ -81,7 +81,7 @@ index bf3edd4..91d4645 100644
    if ([o1 isKindOfClass: [NSNumber class]]
      || [o2 isKindOfClass: [NSNumber class]])
      {
-@@ -3705,6 +3737,7 @@ - (void) setup
+@@ -3709,6 +3741,7 @@ - (void) setup
    objectsToDoList = [[NSMutableArray alloc] init];
    k = [NSPointerFunctions pointerFunctionsWithOptions:
      NSPointerFunctionsObjectPersonality];
@@ -91,7 +91,7 @@ index bf3edd4..91d4645 100644
      NSPointerFunctionsIntegerPersonality|NSPointerFunctionsOpaqueMemory];
 diff --git a/Tests/base/NSPropertyList/bplist-many-dictionaries.m b/Tests/base/NSPropertyList/bplist-many-dictionaries.m
 new file mode 100644
-index 0000000..26a24d5
+index 000000000..26a24d5a7
 --- /dev/null
 +++ b/Tests/base/NSPropertyList/bplist-many-dictionaries.m
 @@ -0,0 +1,53 @@

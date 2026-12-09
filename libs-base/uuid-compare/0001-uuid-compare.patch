@@ -1,4 +1,4 @@
-From 132cb7f4cf0d46e23da463b127bd36a429d7cbc7 Mon Sep 17 00:00:00 2001
+From 6378649b385d7d73caf45a9f1179bda3e772c484 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Thu, 3 Dec 2026 06:22:02 +0000
 Subject: [PATCH] NSUUID: add -compare:, ordering by the UUID's bytes
@@ -13,7 +13,7 @@ Core Data stores order UUID attributes this way, and code that pages
 through objects by a UUID key (key > last key, sorted by key) relies on
 the in-memory order agreeing with the store's.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Patch done with help of AI.
 ---
  Headers/Foundation/NSUUID.h |  3 ++
  Source/NSUUID.m             | 11 +++++
@@ -22,7 +22,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  create mode 100644 Tests/base/NSUUID/compare.m
 
 diff --git a/Headers/Foundation/NSUUID.h b/Headers/Foundation/NSUUID.h
-index 5451ca7..7c0c92c 100644
+index 5451ca706..7c0c92c69 100644
 --- a/Headers/Foundation/NSUUID.h
 +++ b/Headers/Foundation/NSUUID.h
 @@ -55,6 +55,9 @@ GS_EXPORT_CLASS
@@ -36,10 +36,10 @@ index 5451ca7..7c0c92c 100644
  @end
  
 diff --git a/Source/NSUUID.m b/Source/NSUUID.m
-index f4f31aa..f31823c 100644
+index 20fc57d36..a9faa4655 100644
 --- a/Source/NSUUID.m
 +++ b/Source/NSUUID.m
-@@ -117,6 +117,17 @@ static const int UUIDByteCount = 16;
+@@ -117,6 +117,17 @@ - (BOOL) isEqual: (NSUUID *)other
    return (comparison == 0) ? YES : NO;
  }
  
@@ -59,7 +59,7 @@ index f4f31aa..f31823c 100644
    // more expensive than casting but that's not alignment-safe
 diff --git a/Tests/base/NSUUID/compare.m b/Tests/base/NSUUID/compare.m
 new file mode 100644
-index 0000000..52879b3
+index 000000000..52879b3d7
 --- /dev/null
 +++ b/Tests/base/NSUUID/compare.m
 @@ -0,0 +1,82 @@
@@ -146,5 +146,5 @@ index 0000000..52879b3
 +  return 0;
 +}
 -- 
-2.43.0
+2.50.1 (Apple Git-155)
 

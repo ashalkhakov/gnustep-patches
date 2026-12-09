@@ -1,4 +1,4 @@
-From 4fdf9dee38dab34a6ba8c823203ff3b89e6f2862 Mon Sep 17 00:00:00 2001
+From fb3badf6353144487bb10dfbe0b1ff3a4f32dcbb Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Sat, 17 Oct 2026 08:50:18 +0000
 Subject: [PATCH] NSURLSession: follow a redirect whose Location header is
@@ -18,16 +18,18 @@ already use, so that Location is found however it is spelled.
 The new route in Tests/base/NSURLSession/simpleTaskTests.m redirects
 with a lower-case location header; downloading through it fails six of
 its checks without the change and passes with it.
+
+Patch done with help of AI.
 ---
  Source/NSURLSessionTask.m                 |  5 +-
  Tests/base/NSURLSession/simpleTaskTests.m | 57 ++++++++++++++++++++++-
  2 files changed, 59 insertions(+), 3 deletions(-)
 
 diff --git a/Source/NSURLSessionTask.m b/Source/NSURLSessionTask.m
-index aa6e9d4..c14a5de 100644
+index aa6e9d482..c14a5de3d 100644
 --- a/Source/NSURLSessionTask.m
 +++ b/Source/NSURLSessionTask.m
-@@ -1026,8 +1026,9 @@ write_callback(char *ptr, size_t size, size_t nmemb, void *userdata)
+@@ -1026,8 +1026,9 @@ - (instancetype) initWithSession: (NSURLSession *)session
  
        /* Configure initial task data
         */
@@ -40,10 +42,10 @@ index aa6e9d4..c14a5de 100644
  
    return self;
 diff --git a/Tests/base/NSURLSession/simpleTaskTests.m b/Tests/base/NSURLSession/simpleTaskTests.m
-index 453fd51..67f595a 100644
+index 453fd5161..67f595a20 100644
 --- a/Tests/base/NSURLSession/simpleTaskTests.m
 +++ b/Tests/base/NSURLSession/simpleTaskTests.m
-@@ -99,12 +99,14 @@ createRoutes(Class routeClass, NSURL *baseURL)
+@@ -99,12 +99,14 @@ - (NSData *)responseForRequest:(NSURLRequest *)req
    Route *routeOKWithContent;
    Route *routeTmpRedirectToOK;
    Route *routeTmpRelativeRedirectToOK;
@@ -58,7 +60,7 @@ index 453fd51..67f595a 100644
    NSURL *routeSetCookiesOKURL;
    NSURL *routeFoldedHeadersURL;
    NSURL *routeIncorrectlyFoldedHeadersURL;
-@@ -113,6 +115,8 @@ createRoutes(Class routeClass, NSURL *baseURL)
+@@ -113,6 +115,8 @@ - (NSData *)responseForRequest:(NSURLRequest *)req
    routeTmpRedirectToOKURL = [NSURL URLWithString:@"/tmpRedirectToOK"];
    routeTmpRelativeRedirectToOKURL =
      [NSURL URLWithString:@"/tmpRelativeRedirectToOK"];
@@ -67,7 +69,7 @@ index 453fd51..67f595a 100644
    routeSetCookiesOKURL = [NSURL URLWithString:@"/setCookiesOK"];
    routeFoldedHeadersURL = [NSURL URLWithString:@"/foldedHeaders"];
    routeIncorrectlyFoldedHeadersURL =
-@@ -139,6 +143,16 @@ createRoutes(Class routeClass, NSURL *baseURL)
+@@ -139,6 +143,16 @@ - (NSData *)responseForRequest:(NSURLRequest *)req
            @"HTTP/1.1 307 Temporary Redirect\r\nLocation: "
            @"contentOK\r\nContent-Length: 0\r\n\r\n")];
  
@@ -84,7 +86,7 @@ index 453fd51..67f595a 100644
    cookieRoute = [CookieRoute new];
    routeSetCookiesOK = [routeClass
      routeWithURL:routeSetCookiesOKURL
-@@ -164,7 +178,8 @@ createRoutes(Class routeClass, NSURL *baseURL)
+@@ -164,7 +178,8 @@ - (NSData *)responseForRequest:(NSURLRequest *)req
  
    return [NSArray arrayWithObjects:
      routeOKWithContent, routeTmpRedirectToOK, routeTmpRelativeRedirectToOK,
@@ -94,7 +96,7 @@ index 453fd51..67f595a 100644
  }
  
  @interface URLManagerCheck : NSObject
-@@ -529,6 +544,45 @@ testDownloadTransferWithRedirect(NSURL *baseURL)
+@@ -529,6 +544,45 @@ - (void) checkFailedRequest: (URLManager *)mgr
    return mgr;
  }
  
@@ -140,7 +142,7 @@ index 453fd51..67f595a 100644
  /* Tests the completion handler API, so it needs a compiler with
   * blocks.  The same transfer is covered without one above. */
  #if __has_feature(blocks)
-@@ -1070,6 +1124,7 @@ main(int argc, char *argv[])
+@@ -1070,6 +1124,7 @@ - (void) checkFailedRequest: (URLManager *)mgr
  
      // Redirects
      testDownloadTransferWithRedirect(baseURL);
@@ -149,5 +151,5 @@ index 453fd51..67f595a 100644
      testDataTransferWithRedirectAndBlock(baseURL);
  #endif
 -- 
-2.43.0
+2.50.1 (Apple Git-155)
 

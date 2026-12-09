@@ -1,4 +1,4 @@
-From 9ebcae2cffb4673200ff9f9b9fa9921360d636d7 Mon Sep 17 00:00:00 2001
+From 015a9b280d78a539f5ab62400e3b98b7565e5ed8 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Mon, 19 Oct 2026 05:04:21 +0000
 Subject: [PATCH] NSPredicate: ordering a value with no compare: of its own
@@ -21,6 +21,8 @@ strings, dates and nil are compared as before.
 
 Tests/base/NSPredicate/orderingWithoutCompare.m fails 30 of its 36
 checks without the change.
+
+Patch done with help of AI.
 ---
  Source/NSPredicate.m                          |  4 +-
  .../base/NSPredicate/orderingWithoutCompare.m | 79 +++++++++++++++++++
@@ -28,10 +30,10 @@ checks without the change.
  create mode 100644 Tests/base/NSPredicate/orderingWithoutCompare.m
 
 diff --git a/Source/NSPredicate.m b/Source/NSPredicate.m
-index 5dbb60b..204e96d 100644
+index 5dbb60b30..204e96dff 100644
 --- a/Source/NSPredicate.m
 +++ b/Source/NSPredicate.m
-@@ -1559,7 +1559,9 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1559,7 +1559,9 @@ - (BOOL) _evaluateLeftValue: (id)leftResult
            comparisonResult = [leftResult compare:rightResult
                                           options:compareOptions];
          }
@@ -44,7 +46,7 @@ index 5dbb60b..204e96d 100644
            comparisonResult = [leftResult compare:rightResult];
 diff --git a/Tests/base/NSPredicate/orderingWithoutCompare.m b/Tests/base/NSPredicate/orderingWithoutCompare.m
 new file mode 100644
-index 0000000..a305bf7
+index 000000000..a305bf71e
 --- /dev/null
 +++ b/Tests/base/NSPredicate/orderingWithoutCompare.m
 @@ -0,0 +1,79 @@
@@ -128,5 +130,5 @@ index 0000000..a305bf7
 +  return 0;
 +}
 -- 
-2.43.0
+2.50.1 (Apple Git-155)
 

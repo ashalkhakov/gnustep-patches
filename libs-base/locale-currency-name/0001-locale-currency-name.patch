@@ -1,4 +1,4 @@
-From 842b979b8f057a6b59ffc669c44686bf263a3e8d Mon Sep 17 00:00:00 2001
+From 7ae0cab4d9f48beb00922c5b7ae64c8f7e81814f Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Thu, 22 Oct 2026 06:32:08 +0000
 Subject: [PATCH] Name a currency in a locale's language
@@ -16,7 +16,7 @@ Tests/base/NSLocale/currencyName.m names JPY and EUR in en_US and USD in
 fr_FR, says USD's symbol, and names no XYZ; the first four fail without
 the change.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Patch done with help of AI.
 ---
  Source/NSLocale.m                  | 21 +++++++++++++++++
  Tests/base/NSLocale/currencyName.m | 38 ++++++++++++++++++++++++++++++
@@ -24,10 +24,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  create mode 100644 Tests/base/NSLocale/currencyName.m
 
 diff --git a/Source/NSLocale.m b/Source/NSLocale.m
-index c46ef2c..3deb782 100644
+index c46ef2c00..3deb782a8 100644
 --- a/Source/NSLocale.m
 +++ b/Source/NSLocale.m
-@@ -683,6 +683,27 @@ static NSRecursiveLock *classLock = nil;
+@@ -683,6 +683,27 @@ - (NSString *) displayNameForKey: (NSString *) key value: (id) value
          (UChar *)buffer, sizeof(buffer)/sizeof(unichar),
          &status);
      }
@@ -57,7 +57,7 @@ index c46ef2c..3deb782 100644
        keyword = ICUCalendarKeyword;
 diff --git a/Tests/base/NSLocale/currencyName.m b/Tests/base/NSLocale/currencyName.m
 new file mode 100644
-index 0000000..96a15e2
+index 000000000..96a15e2f5
 --- /dev/null
 +++ b/Tests/base/NSLocale/currencyName.m
 @@ -0,0 +1,38 @@
@@ -100,5 +100,5 @@ index 0000000..96a15e2
 +  return 0;
 +}
 -- 
-2.43.0
+2.50.1 (Apple Git-155)
 

@@ -1,4 +1,4 @@
-From 50d5551dc83a92fa9ed445e7eb74d0a06dc90fd2 Mon Sep 17 00:00:00 2001
+From 7c3a6e392fef97bd039c7d71c7b811ad228ef21b Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Tue, 20 Oct 2026 11:13:17 +0500
 Subject: [PATCH] NSDate: take only small dates for small dates
@@ -26,7 +26,7 @@ and a small float, the date their bits decode to and checks that it is
 not equal to them and that the four methods raise; 20 of its 30 checks
 failed before this change.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Patch done with help of AI.
 ---
  Source/NSDate.m              |  2 +-
  Tests/base/NSDate/notADate.m | 61 ++++++++++++++++++++++++++++++++++++
@@ -34,10 +34,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  create mode 100644 Tests/base/NSDate/notADate.m
 
 diff --git a/Source/NSDate.m b/Source/NSDate.m
-index a30e5a05e..21ef86ca2 100644
+index 8b396900c..37e10e842 100644
 --- a/Source/NSDate.m
 +++ b/Source/NSDate.m
-@@ -205,7 +205,7 @@ static __attribute__((always_inline)) BOOL isSmallDate(id obj) {
+@@ -219,7 +219,7 @@ static __attribute__((always_inline)) BOOL isSmallDate(id obj) {
    // libobjc2 guarantees that the classes are 16-byte (word) aligned.
    #pragma clang diagnostic push
    #pragma clang diagnostic ignored "-Wdeprecated-objc-pointer-introspection"

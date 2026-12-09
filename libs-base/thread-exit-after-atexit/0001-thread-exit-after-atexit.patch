@@ -1,4 +1,4 @@
-From a9877cf2feb61383682b84850dcb333fc642b695 Mon Sep 17 00:00:00 2001
+From d2a17da9cc095a7a3bbe98c3ee6dd2fb1cc539a4 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Thu, 22 Oct 2026 00:08:55 +0500
 Subject: [PATCH] A thread ending after NSValue's exit clean-up does not abort
@@ -15,7 +15,7 @@ instead of its exit status.
 exitedThread now lets such a thread end with the process, as it is,
 when the box cannot be made.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Patch done with help of AI.
 ---
  Source/NSThread.m                       | 10 +++-
  Tests/base/NSThread/exit_after_atexit.m | 76 +++++++++++++++++++++++++
@@ -23,7 +23,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  create mode 100644 Tests/base/NSThread/exit_after_atexit.m
 
 diff --git a/Source/NSThread.m b/Source/NSThread.m
-index 6f52d8515..97ed86541 100644
+index d65d44419..e204d3a53 100644
 --- a/Source/NSThread.m
 +++ b/Source/NSThread.m
 @@ -635,8 +635,16 @@ static inline void _didLateUnregisterCurrentThread(NSValue *boxedThread)

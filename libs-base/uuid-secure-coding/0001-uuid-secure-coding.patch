@@ -1,4 +1,4 @@
-From 5b97cc4034bc83cc998f01aff56f9032de74c0f9 Mon Sep 17 00:00:00 2001
+From 73cc83c538fc937ffd8e1eba0eec34648f19da06 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Wed, 21 Oct 2026 11:14:14 +0000
 Subject: [PATCH] NSUUID supports secure coding
@@ -13,7 +13,7 @@ NSSecureCoding (10.8).
 It now adopts NSSecureCoding and answers YES to +supportsSecureCoding.
 Its -initWithCoder: decodes only its bytes, so it needs no change.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Patch done with help of AI.
 ---
  Headers/Foundation/NSUUID.h |  2 +-
  Source/NSUUID.m             |  5 +++++
@@ -22,7 +22,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  create mode 100644 Tests/base/NSUUID/secure.m
 
 diff --git a/Headers/Foundation/NSUUID.h b/Headers/Foundation/NSUUID.h
-index 5451ca7..7dbb185 100644
+index 5451ca706..7dbb185f9 100644
 --- a/Headers/Foundation/NSUUID.h
 +++ b/Headers/Foundation/NSUUID.h
 @@ -44,7 +44,7 @@ typedef uint8_t gsuuid_t[16];
@@ -35,10 +35,10 @@ index 5451ca7..7dbb185 100644
    @private
    gsuuid_t uuid;
 diff --git a/Source/NSUUID.m b/Source/NSUUID.m
-index eb54c25..8856a75 100644
+index 20fc57d36..f8efbfaf6 100644
 --- a/Source/NSUUID.m
 +++ b/Source/NSUUID.m
-@@ -139,6 +139,11 @@ static const int UUIDByteCount = 16;
+@@ -139,6 +139,11 @@ - (id) copyWithZone: (NSZone *)zone
  
  static NSString *uuidKey = @"uuid";
  
@@ -52,7 +52,7 @@ index eb54c25..8856a75 100644
    if ([aCoder allowsKeyedCoding])
 diff --git a/Tests/base/NSUUID/secure.m b/Tests/base/NSUUID/secure.m
 new file mode 100644
-index 0000000..c19e5f4
+index 000000000..c19e5f4f0
 --- /dev/null
 +++ b/Tests/base/NSUUID/secure.m
 @@ -0,0 +1,45 @@
@@ -102,5 +102,5 @@ index 0000000..c19e5f4
 +  return 0;
 +}
 -- 
-2.43.0
+2.50.1 (Apple Git-155)
 

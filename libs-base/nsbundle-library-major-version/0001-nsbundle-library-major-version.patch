@@ -1,4 +1,4 @@
-From 1321abc6b242129be47f55b5921e393605ecd19a Mon Sep 17 00:00:00 2001
+From 3418a58c717742a7f2ed7252760ed75c85901806 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Tue, 10 Nov 2026 11:06:32 +0000
 Subject: [PATCH] NSBundle: a library's resources found under its major version
@@ -22,6 +22,8 @@ Tests/base/NSBundle/libraryVersion.m makes a library's resources under
 Versions/3 in the user's Libraries and asks for them by 3, by 3.1 and by
 4.0. The 3.1 case fails without this change and passes with it;
 Tests/base/NSBundle passes (111 tests).
+
+Patch done with help of AI.
 ---
  Source/NSBundle.m                    | 32 ++++++++++++------
  Tests/base/NSBundle/libraryVersion.m | 50 ++++++++++++++++++++++++++++
@@ -29,10 +31,10 @@ Tests/base/NSBundle passes (111 tests).
  create mode 100644 Tests/base/NSBundle/libraryVersion.m
 
 diff --git a/Source/NSBundle.m b/Source/NSBundle.m
-index ab9c21c..5ed4f9d 100644
+index ab9c21c09..5ed4f9dbf 100644
 --- a/Source/NSBundle.m
 +++ b/Source/NSBundle.m
-@@ -3640,19 +3640,31 @@ IF_NO_ARC(
+@@ -3640,19 +3640,31 @@ + (NSBundle*) bundleForLibrary: (NSString*)libraryName
  	  if (interfaceVersion != nil)
  	    {
  	      /* We're looking for a specific version.  */
@@ -76,7 +78,7 @@ index ab9c21c..5ed4f9d 100644
  	  else
 diff --git a/Tests/base/NSBundle/libraryVersion.m b/Tests/base/NSBundle/libraryVersion.m
 new file mode 100644
-index 0000000..4611530
+index 000000000..461153005
 --- /dev/null
 +++ b/Tests/base/NSBundle/libraryVersion.m
 @@ -0,0 +1,50 @@
@@ -131,5 +133,5 @@ index 0000000..4611530
 +  return 0;
 +}
 -- 
-2.43.0
+2.50.1 (Apple Git-155)
 
