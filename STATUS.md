@@ -1786,6 +1786,9 @@ test fails 10 checks without the fix, and NSURL passes 1748 with it.
 [#935](https://github.com/gnustep/libs-base/pull/935), rebased onto that master.
 rfm merged it unchanged that afternoon (e598bc6dc), and it has left; it
 reverse-applies to master.
+`locale-currency-name` followed as
+[#936](https://github.com/gnustep/libs-base/pull/936) and `nsdate-small-date-tag` an hour later as
+[#937](https://github.com/gnustep/libs-base/pull/937).
 
 `xml-remove-namespace-in-use` is not one on its own: on master its own
 test still fails one check (an attribute's URI) unless
@@ -1816,7 +1819,7 @@ without its own change.  The three go together, in that order.
 | `nsdateformatter-settings` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`) | (none: ORMKit's apps use it from here) |
 | `nsnumberformatter-settings` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`) | (none: ORMKit's apps use it from here) |
 | `nsdate-tagged-roundtrip` | libs-base | test | not sent yet | (none: ORMKit uses it from here) |
-| `nsdate-small-date-tag` | libs-base | test | not sent yet | (none: ORMKit uses it from here) |
+| `nsdate-small-date-tag` | libs-base | test | [#937](https://github.com/gnustep/libs-base/pull/937) | (none: ORMKit uses it from here) |
 | `nsdate-equal-hash` | libs-base | test | not sent yet | (none: ORMKit uses it from here) |
 | `calendardate-distant-years` | libs-base | test | not sent yet | (none: ORMKit uses it from here) |
 | `nscalendar-modern-api` | libs-base | test | not sent yet | (none: LogBook uses it from here) |
@@ -1903,7 +1906,7 @@ without its own change.  The three go together, in that order.
 | `tablecolumn-binds-table` | libs-gui | test | not sent yet | (none: Logbook uses it from here) |
 | `thread-exit-after-atexit` | libs-base | test | not sent yet | (none: Logbook uses it from here) |
 | `xib-custom-view-identifier` | libs-gui | test | not sent yet | (none: Logbook uses it from here) |
-| `locale-currency-name` | libs-base | test | not sent yet | (none: Logbook uses it from here) |
+| `locale-currency-name` | libs-base | test | [#936](https://github.com/gnustep/libs-base/pull/936) | (none: Logbook uses it from here) |
 | `nsbundle-windows-exe` | libs-base | test | not sent yet | (none: FreeCoreData's CDLauncher has a workaround until the stack has it) |
 | `nstask-windows-gui-shown` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
 | `pdf-lent-image` | cairo | repro (`pdf-pad-win32.c`) | not sent yet (by hand) | (none: the Windows stack builds cairo with it) |
