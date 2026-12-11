@@ -1780,6 +1780,8 @@ proven again on that master after c33443bab (#930) changed -path: its
 test fails 10 checks without the fix, and NSURL passes 1748 with it.
 `urlsession-lowercase-location` was sent as
 [#935](https://github.com/gnustep/libs-base/pull/935), rebased onto that master.
+rfm merged it unchanged that afternoon (e598bc6dc), and it has left; it
+reverse-applies to master.
 
 `xml-remove-namespace-in-use` is not one on its own: on master its own
 test still fails one check (an attribute's URI) unless
@@ -1791,7 +1793,6 @@ without its own change.  The three go together, in that order.
 | Fix | Upstream | Test | PR | Carried by |
 | --- | --- | --- | --- | --- |
 | `autoreleased-return-value` | libobjc2 | test | [#426](https://github.com/gnustep/libobjc2/pull/426) closed unmerged | (none: ODataStore works around it) |
-| `urlsession-lowercase-location` | libs-base | test | [#935](https://github.com/gnustep/libs-base/pull/935) | (none: UDCodeKit follows 3xx itself) |
 | `predicate-secure-coding` | libs-base | test | not sent yet ([#766](https://github.com/gnustep/libs-base/issues/766)) | (none: FreeCoreData will use it from here) |
 | `predicate-aggregate-of-nil` | libs-base | test | not sent yet | (none: FreeCoreData will use it from here) |
 | `predicate-ordering-without-compare` | libs-base | test | not sent yet | (none: FreeCoreData will use it from here) |
