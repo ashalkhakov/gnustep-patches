@@ -222,6 +222,20 @@ jobs:
             cat tests.log; exit 1
           fi
 
+      # libs-back's tests of the win32 server's patches, run on the stack as
+      # it is shipped, in a session with a desktop: what Windows shows (a
+      # window's icon) is checked where only Windows can show it. Failed or
+      # skipped is red.
+      - name: libs-back's win32 tests
+        run: |
+          . "$PREFIX/System/Library/Makefiles/GNUstep.sh"
+          export PATH="$PREFIX/bin:$PATH"
+          cd "$(cygpath -u "$RUNNER_TEMP")/gnustep-sources/libs-back/Tests"
+          gnustep-tests cairo/win32icon.m || true
+          if grep -q 'Failed\|Skipped\|aborted' tests.sum || ! grep -q 'Passed tests' tests.sum; then
+            cat tests.log; exit 1
+          fi
+
       - name: Check
         run: |
           Scripts/build-gnustep.sh --verify-only

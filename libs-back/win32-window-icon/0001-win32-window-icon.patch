@@ -1,4 +1,4 @@
-From 6b589053f6519fd59fa56473b10ede5a19529602 Mon Sep 17 00:00:00 2001
+From 520b513a286e79bc9a47cf3a63538189b043f5b8 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Tue, 27 Oct 2026 15:37:28 +0500
 Subject: [PATCH] win32: the application's icon on every window (WM_SETICON)
@@ -15,15 +15,22 @@ image: drawn into a bitmap of the system's icon sizes (SM_CXICON,
 SM_CXSMICON) and handed to CreateIconFromResourceEx as PNG data, which
 Windows takes for an icon's image.
 
-Tests/cairo/win32icon.m sets an application icon, makes a titled window
-and asks it for its icons (WM_GETICON): on Windows (MSYS2 CLANG64, cairo)
-both checks fail without the change and pass with it.
+The bitmap's context is flushed before the bitmap is read: its cairo
+surface keeps the drawing in a buffer of its own until then
+(CairoBitmapSurface), and an icon made from the bitmap before that is
+fully transparent.
+
+Tests/cairo/win32icon.m sets an opaque application icon, makes a titled
+window, asks it for its icons (WM_GETICON) and reads each one's middle
+pixel, which must be opaque. On Windows (MSYS2 CLANG64, cairo) the checks
+fail without the change and pass with it.
 
 Patch done with help of AI.
 ---
- Source/win32/WIN32Server.m | 77 ++++++++++++++++++++++++++++++++++++
- Tests/cairo/win32icon.m    | 81 ++++++++++++++++++++++++++++++++++++++
- 2 files changed, 158 insertions(+)
+ Source/win32/WIN32Server.m       |  77 ++++++++++++++++++++
+ Tests/cairo/GNUmakefile.preamble |   4 ++
+ Tests/cairo/win32icon.m          | 116 +++++++++++++++++++++++++++++++
+ 3 files changed, 197 insertions(+)
  create mode 100644 Tests/cairo/win32icon.m
 
 diff --git a/Source/win32/WIN32Server.m b/Source/win32/WIN32Server.m
@@ -128,12 +135,27 @@ index 081046b..0fa5120 100644
  
        [self _setWindowOwnedByServer: (int)hwnd];
      }
+diff --git a/Tests/cairo/GNUmakefile.preamble b/Tests/cairo/GNUmakefile.preamble
+index 89bebfd..eed2f56 100644
+--- a/Tests/cairo/GNUmakefile.preamble
++++ b/Tests/cairo/GNUmakefile.preamble
+@@ -4,6 +4,10 @@
+ # tree.
+ ADDITIONAL_INCLUDE_DIRS += -I$(GNUSTEP_BUILD_DIR)/../.. -I../..
+ 
++ifneq ($(findstring mingw,$(GNUSTEP_TARGET_OS)),)
++win32icon_TOOL_LIBS += -lgdi32
++endif
++
+ -include $(GNUSTEP_BUILD_DIR)/../../config.make
+ -include ../../config.make
+ 
 diff --git a/Tests/cairo/win32icon.m b/Tests/cairo/win32icon.m
 new file mode 100644
-index 0000000..8bc6430
+index 0000000..db4a4a8
 --- /dev/null
 +++ b/Tests/cairo/win32icon.m
-@@ -0,0 +1,81 @@
+@@ -0,0 +1,116 @@
 +/* The application's icon on a window of the win32 server: WM_SETICON with a
 + * big and a small icon, made from -[NSApplication applicationIconImage], as
 + * the X11 server sets _NET_WM_ICON.  Without them a window has no icon of its
@@ -152,6 +174,39 @@ index 0000000..8bc6430
 +
 +#import <AppKit/AppKit.h>
 +#include <windows.h>
++
++static int
++centreAlpha(HICON icon)
++{
++  ICONINFO	info;
++  BITMAP	bm;
++  BITMAPINFO	bi;
++  unsigned char	*pixels;
++  HDC		dc;
++  int		alpha;
++
++  if (icon == NULL || !GetIconInfo(icon, &info) || info.hbmColor == NULL)
++    {
++      return -1;
++    }
++  GetObject(info.hbmColor, sizeof(bm), &bm);
++  memset(&bi, 0, sizeof(bi));
++  bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
++  bi.bmiHeader.biWidth = bm.bmWidth;
++  bi.bmiHeader.biHeight = -bm.bmHeight;
++  bi.bmiHeader.biPlanes = 1;
++  bi.bmiHeader.biBitCount = 32;
++  bi.bmiHeader.biCompression = BI_RGB;
++  pixels = malloc(bm.bmWidth * bm.bmHeight * 4);
++  dc = GetDC(NULL);
++  GetDIBits(dc, info.hbmColor, 0, bm.bmHeight, pixels, &bi, DIB_RGB_COLORS);
++  ReleaseDC(NULL, dc);
++  alpha = pixels[((bm.bmHeight / 2) * bm.bmWidth + bm.bmWidth / 2) * 4 + 3];
++  free(pixels);
++  DeleteObject(info.hbmColor);
++  DeleteObject(info.hbmMask);
++  return alpha;
++}
 +
 +int
 +main(void)
@@ -192,11 +247,13 @@ index 0000000..8bc6430
 +  else
 +    {
 +      HWND	hwnd = (HWND)(intptr_t)[window windowNumber];
++      HICON	big = (HICON)SendMessage(hwnd, WM_GETICON, ICON_BIG, 0);
++      HICON	small = (HICON)SendMessage(hwnd, WM_GETICON, ICON_SMALL, 0);
 +
-+      PASS(SendMessage(hwnd, WM_GETICON, ICON_BIG, 0) != 0,
-+	"a window has the application's icon, big")
-+      PASS(SendMessage(hwnd, WM_GETICON, ICON_SMALL, 0) != 0,
-+	"and small")
++      PASS(big != NULL, "a window has the application's icon, big")
++      PASS(small != NULL, "and small")
++      PASS(centreAlpha(big) == 255, "the big icon shows the image")
++      PASS(centreAlpha(small) == 255, "and so does the small one")
 +    }
 +
 +  END_SET("win32 window icon")
