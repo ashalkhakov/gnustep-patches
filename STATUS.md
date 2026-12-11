@@ -1526,10 +1526,14 @@ applied, an alert without the fix and none with it. Its commit says
 Added on 2026-10-27 for SimpleNotes' Windows installer, whose windows had
 a blank icon: `win32-window-icon`. The win32 server never set a window's
 icon; it now sends WM_SETICON (big and small) made from the application's
-icon, as the X11 server sets _NET_WM_ICON. `Tests/cairo/win32icon.m` in
-libs-back's suite: on Windows, MSYS2 CLANG64, both checks fail without
-the fix and pass with it. Its commit says "Patch done with help of AI."
-and carries no Claude trailer, ready to send upstream.
+icon, as the X11 server sets _NET_WM_ICON, drawn into a bitmap whose
+context is flushed before it is read (libs-back's CairoBitmapSurface keeps
+the drawing in its own buffer until then; unflushed, every icon was fully
+transparent, black on the taskbar). `Tests/cairo/win32icon.m` in
+libs-back's suite reads each icon's middle pixel, which must be opaque;
+the Windows stack job runs it, and it fails without the fix and passes
+with it. Its commit says "Patch done with help of AI." and carries no
+Claude trailer, ready to send upstream.
 
 Added on 2026-10-29 for UDCodeKit, whose timing tests failed on Windows:
 `windows-precise-time` (libs-base). GSPrivateTimeNow() took the time on

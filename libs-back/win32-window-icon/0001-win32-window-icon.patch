@@ -1,4 +1,4 @@
-From 520b513a286e79bc9a47cf3a63538189b043f5b8 Mon Sep 17 00:00:00 2001
+From 03006d55b79ed8bc195d5f7747bd1eb7d9d809aa Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Tue, 27 Oct 2026 15:37:28 +0500
 Subject: [PATCH] win32: the application's icon on every window (WM_SETICON)
@@ -27,14 +27,14 @@ fail without the change and pass with it.
 
 Patch done with help of AI.
 ---
- Source/win32/WIN32Server.m       |  77 ++++++++++++++++++++
+ Source/win32/WIN32Server.m       |  79 +++++++++++++++++++++
  Tests/cairo/GNUmakefile.preamble |   4 ++
  Tests/cairo/win32icon.m          | 116 +++++++++++++++++++++++++++++++
- 3 files changed, 197 insertions(+)
+ 3 files changed, 199 insertions(+)
  create mode 100644 Tests/cairo/win32icon.m
 
 diff --git a/Source/win32/WIN32Server.m b/Source/win32/WIN32Server.m
-index 081046b..0fa5120 100644
+index 081046b..776031c 100644
 --- a/Source/win32/WIN32Server.m
 +++ b/Source/win32/WIN32Server.m
 @@ -40,6 +40,9 @@
@@ -47,7 +47,7 @@ index 081046b..0fa5120 100644
  #include <AppKit/NSMenu.h>
  #include <AppKit/NSWindow.h>
  #include <AppKit/NSView.h>
-@@ -1561,6 +1564,79 @@ - (LRESULT) windowEventProc: (HWND)hwnd : (UINT)uMsg
+@@ -1561,6 +1564,81 @@ - (LRESULT) windowEventProc: (HWND)hwnd : (UINT)uMsg
  
  @implementation WIN32Server (WindowOps)
  
@@ -57,6 +57,7 @@ index 081046b..0fa5120 100644
 +iconFromImage(NSImage *image, int size)
 +{
 +  NSBitmapImageRep	*rep;
++  NSGraphicsContext	*context;
 +  NSData		*png;
 +  HICON			icon = NULL;
 +
@@ -70,13 +71,14 @@ index 081046b..0fa5120 100644
 +					     colorSpaceName: NSDeviceRGBColorSpace
 +						bytesPerRow: 0
 +					       bitsPerPixel: 0];
++  context = [NSGraphicsContext graphicsContextWithBitmapImageRep: rep];
 +  [NSGraphicsContext saveGraphicsState];
-+  [NSGraphicsContext setCurrentContext:
-+    [NSGraphicsContext graphicsContextWithBitmapImageRep: rep]];
++  [NSGraphicsContext setCurrentContext: context];
 +  [image drawInRect: NSMakeRect(0, 0, size, size)
 +	   fromRect: NSZeroRect
 +	  operation: NSCompositeSourceOver
 +	   fraction: 1.0];
++  [context flushGraphics];
 +  [NSGraphicsContext restoreGraphicsState];
 +  png = [rep representationUsingType: NSPNGFileType
 +			  properties: [NSDictionary dictionary]];
@@ -127,7 +129,7 @@ index 081046b..0fa5120 100644
  /*
    styleMask specifies the receiver's style. It can either be
    NSBorderlessWindowMask, or it can contain any of the following
-@@ -1667,6 +1743,7 @@ - (int) window: (NSRect)frame : (NSBackingStoreType)type : (unsigned int)style
+@@ -1667,6 +1745,7 @@ - (int) window: (NSRect)frame : (NSBackingStoreType)type : (unsigned int)style
  #endif
  
        SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
