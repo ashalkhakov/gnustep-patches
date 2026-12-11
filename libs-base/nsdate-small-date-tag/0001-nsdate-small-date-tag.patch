@@ -1,4 +1,4 @@
-From 7c3a6e392fef97bd039c7d71c7b811ad228ef21b Mon Sep 17 00:00:00 2001
+From 5028aec84354aa5ee2e20f230c565d5322f462bf Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Tue, 20 Oct 2026 11:13:17 +0500
 Subject: [PATCH] NSDate: take only small dates for small dates

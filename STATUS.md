@@ -1766,6 +1766,23 @@ Nothing carried a copy.  `uuid-secure-coding` was sent next, as
 `compound-predicate-empty-format` an hour later as
 [#928](https://github.com/gnustep/libs-base/pull/928); submissions are spaced so.
 
+`uuid-secure-coding` ([#926](https://github.com/gnustep/libs-base/pull/926), ed18c531b),
+`xml-sibling-namespaces` ([#927](https://github.com/gnustep/libs-base/pull/927), 7ff1eebf9) and
+`compound-predicate-empty-format`
+([#928](https://github.com/gnustep/libs-base/pull/928), 0b7bde689) were merged unchanged on
+2026-12-10 and -11 and have left; all three reverse-apply to master.
+`notificationqueue-unregister` left too, unsent: Frederik Seiffert fixed
+the same fault in 649b3efbd (#933, with `NSNotification/queueList.m`),
+which our patch conflicts with, and our `unregister.m` passes all 7 of
+its checks on master 01c5641d7 without our change (built over the
+2026.10.20.58 stack on the laptop).  `url-path-without-authority` was
+proven again on that master after c33443bab (#930) changed -path: its
+test fails 10 checks without the fix, and NSURL passes 1748 with it.
+`urlsession-lowercase-location` was sent as
+[#935](https://github.com/gnustep/libs-base/pull/935), rebased onto that master.
+rfm merged it unchanged that afternoon (e598bc6dc), and it has left; it
+reverse-applies to master.
+
 `xml-remove-namespace-in-use` is not one on its own: on master its own
 test still fails one check (an attribute's URI) unless
 `xml-detached-namespaces` is applied first.  With both, and with
@@ -1776,14 +1793,12 @@ without its own change.  The three go together, in that order.
 | Fix | Upstream | Test | PR | Carried by |
 | --- | --- | --- | --- | --- |
 | `autoreleased-return-value` | libobjc2 | test | [#426](https://github.com/gnustep/libobjc2/pull/426) closed unmerged | (none: ODataStore works around it) |
-| `urlsession-lowercase-location` | libs-base | test | not sent yet | (none: UDCodeKit follows 3xx itself) |
 | `predicate-secure-coding` | libs-base | test | not sent yet ([#766](https://github.com/gnustep/libs-base/issues/766)) | (none: FreeCoreData will use it from here) |
 | `predicate-aggregate-of-nil` | libs-base | test | not sent yet | (none: FreeCoreData will use it from here) |
 | `predicate-ordering-without-compare` | libs-base | test | not sent yet | (none: FreeCoreData will use it from here) |
 | `predicate-string-escapes` | libs-base | test | not sent yet | (none: FreeCoreData and ORMKit's apps use it from here) |
 | `arc4random-glibc` | libs-base | test | not sent yet | (none: every app built on the stack uses it from here, on glibc before 2.36 and on Windows; HomeRow's and UDCalc's shims are gone) |
 | `windows-stdin-pipe` | libs-base | test | not sent yet | (none: UDCode's debug adapter on Windows uses it from here) |
-| `notificationqueue-unregister` | libs-base | test | not sent yet | (none: UDQuakeTools' Quarry uses it from here) |
 | `windows-precise-time` | libs-base | test | not sent yet | (none: UDCodeKit's timing tests use it from here) |
 | `windows-near-far` | libs-base | test | not sent yet | (none: ORMKit on Windows uses it from here) |
 | `framework-dll-install-build-dir` | tools-make | none (NOTES.md has the reproduction) | not sent yet | (none: UDCodeKit's Windows install uses it from here) |
@@ -1879,7 +1894,6 @@ without its own change.  The three go together, in that order.
 | `mingw-blocksruntime-name` | libdispatch | none (libdispatch.dll does not load on MinGW; the Windows stack check is the test) | not sent yet | (none: the Windows stack uses it from here) |
 | `windows-listening-socket-read` | libdispatch | none (GCDWebServer's Windows smoke test is the check: it listens but never accepts without it) | not sent yet | (none: the Windows stack uses it from here) |
 | `windows-walltime-timer` | libdispatch | test (`tests/dispatch_timer_wall.c`) | not sent yet | (none: WorkflowKit uses it from here) |
-| `uuid-secure-coding` | libs-base | test | [#926](https://github.com/gnustep/libs-base/pull/926) | (none: ODataKit's apps, Logbook first, use it from here) |
 | `uuid-compare` | libs-base | test | not sent yet | (none: Logbook's server uses it from here) |
 | `kvo-nested-value-kept` | libs-base | test | not sent yet | (none: Logbook uses it from here) |
 | `tablecolumn-binds-table` | libs-gui | test | not sent yet | (none: Logbook uses it from here) |
@@ -1898,10 +1912,8 @@ without its own change.  The three go together, in that order.
 | `splitview-adjust-last-subview` | libs-gui | test | not sent yet | (none: FreeCoreData's ModelBuilder uses it from here) |
 | `menu-update-delegate-once` | libs-gui | test | not sent yet | (none: FreeCoreData's ModelBuilder uses it from here) |
 | `predicate-editor-criteria` | libs-gui | test | not sent yet | (none: FreeCoreData's ModelBuilder uses it from here) |
-| `xml-sibling-namespaces` | libs-base | test | [#927](https://github.com/gnustep/libs-base/pull/927) | (none: ORMKit's XForms documents on Windows use it from here) |
 | `nsbundle-library-major-version` | libs-base | test | not sent yet | (none: WorkflowKit's installed library finds its model with it; Logbook's server first) |
 | `predicate-string-constant-format` | libs-base | test | not sent yet | (none: FreeCoreData's ModelBuilder uses it from here) |
-| `compound-predicate-empty-format` | libs-base | test | [#928](https://github.com/gnustep/libs-base/pull/928) | (none: FreeCoreData's ModelBuilder and ODataKit's Workbench use it from here) |
 | `popup-button-state-image` | libs-gui | test | not sent yet | (none: every app with a pop-up from a nib uses it from here) |
 | `supplemental-target` | libs-gui | test | not sent yet | (none: UDCode uses it from here) |
 | `popup-menu-items` | libs-gui | test | not sent yet | (none: every app with a bound pop-up from a nib uses it from here) |

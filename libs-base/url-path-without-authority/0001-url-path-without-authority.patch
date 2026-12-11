@@ -1,4 +1,4 @@
-From cf6ec41d5b3ef553bc27d71008f884d03df3492a Mon Sep 17 00:00:00 2001
+From 0717ddec9aa3ecc5c2db3afe276f4a6c5a455505 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Sat, 7 Nov 2026 10:04:01 +0000
 Subject: [PATCH] NSURL: a <scheme>:/<path> URL has its path, as on macOS
@@ -33,7 +33,7 @@ Patch done with help of AI.
  create mode 100644 Tests/base/NSURL/path-without-authority.m
 
 diff --git a/Source/NSURL.m b/Source/NSURL.m
-index c536b7cb6..d211d814a 100644
+index b42b6fb57..a44a6fd04 100644
 --- a/Source/NSURL.m
 +++ b/Source/NSURL.m
 @@ -107,6 +107,7 @@
@@ -109,7 +109,7 @@ index c536b7cb6..d211d814a 100644
  		  buf->pathIsAbsolute = YES;
  		  start++;
  		}
-@@ -2030,6 +2063,11 @@ - (NSString*) path
+@@ -2040,6 +2073,11 @@ - (NSString*) path
    return [self _pathWithEscapes: NO];
  }
  
