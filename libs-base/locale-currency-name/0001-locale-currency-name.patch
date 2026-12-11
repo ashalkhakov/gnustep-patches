@@ -1,4 +1,4 @@
-From 7ae0cab4d9f48beb00922c5b7ae64c8f7e81814f Mon Sep 17 00:00:00 2001
+From bae49ae78ce7800268fd2be2226d5e99ff98da56 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Thu, 22 Oct 2026 06:32:08 +0000
 Subject: [PATCH] Name a currency in a locale's language

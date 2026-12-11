@@ -1,4 +1,4 @@
-From fb3badf6353144487bb10dfbe0b1ff3a4f32dcbb Mon Sep 17 00:00:00 2001
+From 9110a0812f5d46200cd114f1bfd22405e99bee2f Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Sat, 17 Oct 2026 08:50:18 +0000
 Subject: [PATCH] NSURLSession: follow a redirect whose Location header is
