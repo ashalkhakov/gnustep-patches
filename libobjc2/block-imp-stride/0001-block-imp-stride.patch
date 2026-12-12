@@ -1,0 +1,70 @@
+From f8fad4fa3d47d3a96dd51b7e853f6ad3c86061c2 Mon Sep 17 00:00:00 2001
+From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
+Date: Sat, 12 Dec 2026 10:20:57 +0500
+Subject: [PATCH] Block IMPs: trampolines laid out at the stride of their
+ headers
+
+Each trampoline reads its block and invoke pointer from the header one
+page below it, so the n-th trampoline must sit at the same offset in its
+page as the n-th block_header in the page below.  Since the rework of the
+allocation, imp_at_index() and index_for_imp() stepped by the length of the
+trampoline code instead of by sizeof(struct block_header).  The two are
+the same on x86-64, but on AArch64 the trampoline is 16 bytes and the
+header 32, so the n-th IMP read the header of the (n/2)-th: an even one
+called another IMP's block, an odd one read the padding, all zeroes, and
+branched to address 0.
+
+imp_getBlock() reads the header through the same index, so the test, which
+only called the first IMP, did not see it.  It now calls each one.
+
+Patch done with help of AI.
+---
+ Test/BlockImpTest.m | 2 ++
+ block_to_imp.cc     | 4 ++--
+ 2 files changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/Test/BlockImpTest.m b/Test/BlockImpTest.m
+index a0a768c..5cf855b 100644
+--- a/Test/BlockImpTest.m
++++ b/Test/BlockImpTest.m
+@@ -87,6 +87,7 @@ int main(void)
+ 	for (size_t i=0 ; i<MAX_IMPS ; i++)
+ 	{
+ 		assert(imp_getBlock(imps[i]) == blocks[i]);
++		assert(((size_t(*)(id,SEL))imps[i])(nil, @selector(count:)) == i);
+ 	}
+ 	// Free half of them and put them back.
+ 	for (size_t i=0 ; i<MAX_IMPS ; i+=2)
+@@ -98,6 +99,7 @@ int main(void)
+ 	for (size_t i=0 ; i<MAX_IMPS ; i++)
+ 	{
+ 		assert(imp_getBlock(imps[i]) == blocks[i]);
++		assert(((size_t(*)(id,SEL))imps[i])(nil, @selector(count:)) == i);
+ 	}
+ 	// Now clean them up
+ 	for (size_t i=0 ; i<MAX_IMPS ; i++)
+diff --git a/block_to_imp.cc b/block_to_imp.cc
+index a6cb8b0..7652872 100644
+--- a/block_to_imp.cc
++++ b/block_to_imp.cc
+@@ -243,7 +243,7 @@ class TrampolineSet
+ 	char *imp_at_index(int i) const
+ 	{
+ 		assert(i < trampoline_header_per_page);
+-		return (region + trampoline_page_size) + (i * trampolineSize);
++		return (region + trampoline_page_size) + (i * sizeof(struct block_header));
+ 	}
+ 
+ 	/**
+@@ -255,7 +255,7 @@ class TrampolineSet
+ 		assert(owns_imp(imp));
+ 		uintptr_t impsStart = reinterpret_cast<uintptr_t>(region + trampoline_page_size);
+ 		uintptr_t impAddress = reinterpret_cast<uintptr_t>(imp) & ~1;
+-		return (impAddress - impsStart) / trampolineSize;
++		return (impAddress - impsStart) / sizeof(struct block_header);
+ 	}
+ 
+ 	/**
+-- 
+2.50.1 (Apple Git-155)
+
