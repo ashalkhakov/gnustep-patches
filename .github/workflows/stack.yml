@@ -112,7 +112,7 @@ jobs:
       - name: libobjc2's block IMP test
         run: |
           cd "$RUNNER_TEMP/gnustep-sources/libobjc2/Test"
-          clang -fobjc-runtime=gnustep-2.0 -fblocks BlockImpTest.m -L"$PREFIX/lib" -lobjc -o "$RUNNER_TEMP/BlockImpTest"
+          clang -fobjc-runtime=gnustep-2.0 -fblocks -I../build/objc BlockImpTest.m -L"$PREFIX/lib" -lobjc -o "$RUNNER_TEMP/BlockImpTest"
           "$RUNNER_TEMP/BlockImpTest"
 
       # Checked as it is shipped: libdispatch's main-queue hooks in
