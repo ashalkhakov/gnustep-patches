@@ -1789,6 +1789,12 @@ reverse-applies to master.
 `locale-currency-name` followed as
 [#936](https://github.com/gnustep/libs-base/pull/936) and `nsdate-small-date-tag` an hour later as
 [#937](https://github.com/gnustep/libs-base/pull/937).
+`nsdate-small-date-tag` left on 2026-12-12: rfm made the same change to
+`isSmallDate()` himself, d680f0b73 ("Fix test for small object date..."),
+restyling it and the functions above it, without our test; #937 stays
+open.  `nsdate-tagged-roundtrip` was rebased onto that master (443cc295c):
+only the declaration of `isSmallDate()`, now upstream's style, was in its
+context.  Every patch here applies, in order, to that master.
 
 `xml-remove-namespace-in-use` is not one on its own: on master its own
 test still fails one check (an attribute's URI) unless
@@ -1820,7 +1826,6 @@ without its own change.  The three go together, in that order.
 | `nsdateformatter-settings` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`) | (none: ORMKit's apps use it from here) |
 | `nsnumberformatter-settings` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`) | (none: ORMKit's apps use it from here) |
 | `nsdate-tagged-roundtrip` | libs-base | test | not sent yet | (none: ORMKit uses it from here) |
-| `nsdate-small-date-tag` | libs-base | test | [#937](https://github.com/gnustep/libs-base/pull/937) | (none: ORMKit uses it from here) |
 | `nsdate-equal-hash` | libs-base | test | not sent yet | (none: ORMKit uses it from here) |
 | `calendardate-distant-years` | libs-base | test | not sent yet | (none: ORMKit uses it from here) |
 | `nscalendar-modern-api` | libs-base | test | not sent yet | (none: LogBook uses it from here) |
