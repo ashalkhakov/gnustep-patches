@@ -1,4 +1,4 @@
-From 3999e3b7eed5d9a2f7ce5799820067b13abe87f8 Mon Sep 17 00:00:00 2001
+From 7848abad214d4d990884404f3bc9adb2f07869b8 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Mon, 19 Oct 2026 00:56:19 +0000
 Subject: [PATCH] NSPredicate: ANY, ALL and NONE of nil evaluate as of an empty
@@ -29,10 +29,10 @@ Patch done with help of AI.
  create mode 100644 Tests/base/NSPredicate/aggregateOfNil.m
 
 diff --git a/Source/NSPredicate.m b/Source/NSPredicate.m
-index 5dbb60b30..f90ac6fd3 100644
+index 36ea604d8..a1e9b1e68 100644
 --- a/Source/NSPredicate.m
 +++ b/Source/NSPredicate.m
-@@ -1751,7 +1751,8 @@ - (BOOL) evaluateWithObject: (id)object
+@@ -1759,7 +1759,8 @@ - (BOOL) evaluateWithObject: (id)object
        NSEnumerator *e;
        id value;
  
