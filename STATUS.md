@@ -1789,6 +1789,9 @@ reverse-applies to master.
 `locale-currency-name` followed as
 [#936](https://github.com/gnustep/libs-base/pull/936) and `nsdate-small-date-tag` an hour later as
 [#937](https://github.com/gnustep/libs-base/pull/937).
+`predicate-aggregate-of-nil` was sent next as
+[#939](https://github.com/gnustep/libs-base/pull/939), rebased onto master 443cc295c; nothing
+upstream had touched NSPredicate since it was proven.
 `nsdate-small-date-tag` left on 2026-12-12: rfm made the same change to
 `isSmallDate()` himself, d680f0b73 ("Fix test for small object date..."),
 restyling it and the functions above it, without our test; #937 stays
@@ -1808,7 +1811,7 @@ without its own change.  The three go together, in that order.
 | `autoreleased-return-value` | libobjc2 | test | [#426](https://github.com/gnustep/libobjc2/pull/426) closed unmerged | (none: ODataStore works around it) |
 | `block-imp-stride` | libobjc2 | test | not sent (libobjc2 takes no code written with LLMs) | (none: FreeCoreData's relationship setters use it from here) |
 | `predicate-secure-coding` | libs-base | test | not sent yet ([#766](https://github.com/gnustep/libs-base/issues/766)) | (none: FreeCoreData will use it from here) |
-| `predicate-aggregate-of-nil` | libs-base | test | not sent yet | (none: FreeCoreData will use it from here) |
+| `predicate-aggregate-of-nil` | libs-base | test | [#939](https://github.com/gnustep/libs-base/pull/939) | (none: FreeCoreData will use it from here) |
 | `predicate-ordering-without-compare` | libs-base | test | not sent yet | (none: FreeCoreData will use it from here) |
 | `predicate-string-escapes` | libs-base | test | not sent yet | (none: FreeCoreData and ORMKit's apps use it from here) |
 | `arc4random-glibc` | libs-base | test | not sent yet | (none: every app built on the stack uses it from here, on glibc before 2.36 and on Windows; HomeRow's and UDCalc's shims are gone) |
