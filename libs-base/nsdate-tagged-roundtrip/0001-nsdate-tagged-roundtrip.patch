@@ -1,4 +1,4 @@
-From 2e03bb0806959afe233a8de06113856ce431b5df Mon Sep 17 00:00:00 2001
+From 6ebfda089bbeea58c4bedd44348f53c973cb4f09 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Mon, 19 Oct 2026 17:47:26 +0000
 Subject: [PATCH] NSDate: keep intervals a small date cannot hold in a heap
@@ -49,7 +49,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  create mode 100644 Tests/base/NSDate/roundtrip.m
 
 diff --git a/Source/NSDate.m b/Source/NSDate.m
-index cd7c0df..b25af23 100644
+index 6675c07..72b0d93 100644
 --- a/Source/NSDate.m
 +++ b/Source/NSDate.m
 @@ -97,25 +97,23 @@
@@ -120,10 +120,10 @@ index cd7c0df..b25af23 100644
 +  return [[GSHeapDate alloc] initWithTimeIntervalSinceReferenceDate: interval];
 +}
 +
- static __attribute__((always_inline)) BOOL isSmallDate(id obj) {
-   // Do a fast check if the object is also a small date.
-   // libobjc2 guarantees that the classes are 16-byte (word) aligned.
-@@ -370,7 +389,7 @@ - (id) initWithTimeIntervalSinceReferenceDate: (NSTimeInterval)secs
+ static __attribute__((always_inline)) BOOL
+ isSmallDate(id obj)
+ {
+@@ -373,7 +392,7 @@ - (id) initWithTimeIntervalSinceReferenceDate: (NSTimeInterval)secs
      }
    return self;
  #else
@@ -132,7 +132,7 @@ index cd7c0df..b25af23 100644
  #endif
  }
  
-@@ -396,7 +415,7 @@ - (id) initWithCoder: (NSCoder*)coder
+@@ -399,7 +418,7 @@ - (id) initWithCoder: (NSCoder*)coder
      }
    return self;
  #else
@@ -141,7 +141,7 @@ index cd7c0df..b25af23 100644
  #endif
  }
  
-@@ -699,6 +718,23 @@ - (id) initWithTimeIntervalSinceReferenceDate: (NSTimeInterval)secs
+@@ -702,6 +721,23 @@ - (id) initWithTimeIntervalSinceReferenceDate: (NSTimeInterval)secs
  
  @end
  

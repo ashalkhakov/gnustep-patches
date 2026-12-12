@@ -107,6 +107,14 @@ jobs:
             cat tests.log; exit 1
           fi
 
+      # libobjc2's block-as-IMP test, built against the runtime as it is
+      # shipped: AArch64's trampolines and headers have different sizes.
+      - name: libobjc2's block IMP test
+        run: |
+          cd "$RUNNER_TEMP/gnustep-sources/libobjc2/Test"
+          clang -fobjc-runtime=gnustep-2.0 -fblocks -I../build/objc BlockImpTest.m -L"$PREFIX/lib" -lobjc -o "$RUNNER_TEMP/BlockImpTest"
+          "$RUNNER_TEMP/BlockImpTest"
+
       # Checked as it is shipped: libdispatch's main-queue hooks in
       # gnustep-base, ICU, the backend bundle; and a Foundation program built
       # with gnustep-make's own rules, as an application's GNUmakefile does.

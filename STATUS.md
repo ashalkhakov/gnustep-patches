@@ -1789,6 +1789,12 @@ reverse-applies to master.
 `locale-currency-name` followed as
 [#936](https://github.com/gnustep/libs-base/pull/936) and `nsdate-small-date-tag` an hour later as
 [#937](https://github.com/gnustep/libs-base/pull/937).
+`nsdate-small-date-tag` left on 2026-12-12: rfm made the same change to
+`isSmallDate()` himself, d680f0b73 ("Fix test for small object date..."),
+restyling it and the functions above it, without our test; #937 stays
+open.  `nsdate-tagged-roundtrip` was rebased onto that master (443cc295c):
+only the declaration of `isSmallDate()`, now upstream's style, was in its
+context.  Every patch here applies, in order, to that master.
 
 `xml-remove-namespace-in-use` is not one on its own: on master its own
 test still fails one check (an attribute's URI) unless
@@ -1800,6 +1806,7 @@ without its own change.  The three go together, in that order.
 | Fix | Upstream | Test | PR | Carried by |
 | --- | --- | --- | --- | --- |
 | `autoreleased-return-value` | libobjc2 | test | [#426](https://github.com/gnustep/libobjc2/pull/426) closed unmerged | (none: ODataStore works around it) |
+| `block-imp-stride` | libobjc2 | test | not sent (libobjc2 takes no code written with LLMs) | (none: FreeCoreData's relationship setters use it from here) |
 | `predicate-secure-coding` | libs-base | test | not sent yet ([#766](https://github.com/gnustep/libs-base/issues/766)) | (none: FreeCoreData will use it from here) |
 | `predicate-aggregate-of-nil` | libs-base | test | not sent yet | (none: FreeCoreData will use it from here) |
 | `predicate-ordering-without-compare` | libs-base | test | not sent yet | (none: FreeCoreData will use it from here) |
@@ -1819,7 +1826,6 @@ without its own change.  The three go together, in that order.
 | `nsdateformatter-settings` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`) | (none: ORMKit's apps use it from here) |
 | `nsnumberformatter-settings` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`) | (none: ORMKit's apps use it from here) |
 | `nsdate-tagged-roundtrip` | libs-base | test | not sent yet | (none: ORMKit uses it from here) |
-| `nsdate-small-date-tag` | libs-base | test | [#937](https://github.com/gnustep/libs-base/pull/937) | (none: ORMKit uses it from here) |
 | `nsdate-equal-hash` | libs-base | test | not sent yet | (none: ORMKit uses it from here) |
 | `calendardate-distant-years` | libs-base | test | not sent yet | (none: ORMKit uses it from here) |
 | `nscalendar-modern-api` | libs-base | test | not sent yet | (none: LogBook uses it from here) |
@@ -1953,6 +1959,20 @@ tests) passes with it. libobjc2 registers tests in `Test/CMakeLists.txt`, so
 unlike the libs-base ones this patch touches a build file. It is the first
 libobjc2 fix here; `Scripts/build-gnustep.sh` now applies patches to
 libobjc2 as it does to the others.
+
+Added on 2026-12-12 against `libobjc2` bc0362103: `block-imp-stride`.
+"Rework block-as-IMP allocation" (bc0362103, #446) placed the n-th
+trampoline at n times the length of the trampoline code, while each one
+reads its block from the n-th `block_header` one page below it, at n times
+`sizeof(struct block_header)`.  On x86-64 both are 16 bytes; on AArch64 the
+code is 16 and the header 32, so the n-th IMP read the header of the
+(n/2)-th: an even one called another IMP's block, an odd one address 0.  FreeCoreData wraps each relationship's custom setter with
+`imp_implementationWithBlock()`, and its tests crashed on Linux aarch64 from
+stack 2026.10.20.60, the first built on that commit.  The patch steps by the
+header's size, and `Test/BlockImpTest.m` now calls every IMP it makes, not
+only the first; on Ubuntu 22.04 aarch64 it aborts without the fix and passes
+with it, and it passes on x86-64 with it.  The stack job builds that test
+against the runtime it ships and runs it on both architectures.
 
 Added on 2026-09-26 against `libs-base` e835e21f5: `constant-expression-copy`.
 Copying a constant expression copied its value, so copying any predicate
