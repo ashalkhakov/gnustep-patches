@@ -1811,6 +1811,12 @@ that master: `numberformatter-parse-decimal` as
 as [#946](https://github.com/gnustep/libs-base/pull/946).  The last was proven again on
 dacf5d80d, as #928 and #939 had changed NSPredicate.m: its test fails 30
 checks without the fix, and NSPredicate passes 405 with it.
+`nsbundle-library-major-version` left on 2026-12-14: rfm closed #945 and
+rewrote the change himself, d820bd397 ("Fixes based on #945"): the full
+interface version is tried first, then the major version alone, as ours
+did.  He took our `NSBundle/libraryVersion.m` with small changes (a test
+set in place of a pool, the expected path with its symlinks resolved).
+Nothing carried a copy.
 
 `xml-remove-namespace-in-use` is not one on its own: on master its own
 test still fails one check (an attribute's URI) unless
@@ -1939,7 +1945,6 @@ without its own change.  The three go together, in that order.
 | `splitview-adjust-last-subview` | libs-gui | test | not sent yet | (none: FreeCoreData's ModelBuilder uses it from here) |
 | `menu-update-delegate-once` | libs-gui | test | not sent yet | (none: FreeCoreData's ModelBuilder uses it from here) |
 | `predicate-editor-criteria` | libs-gui | test | not sent yet | (none: FreeCoreData's ModelBuilder uses it from here) |
-| `nsbundle-library-major-version` | libs-base | test | [#945](https://github.com/gnustep/libs-base/pull/945) | (none: WorkflowKit's installed library finds its model with it; Logbook's server first) |
 | `predicate-string-constant-format` | libs-base | test | not sent yet | (none: FreeCoreData's ModelBuilder uses it from here) |
 | `popup-button-state-image` | libs-gui | test | not sent yet | (none: every app with a pop-up from a nib uses it from here) |
 | `supplemental-target` | libs-gui | test | not sent yet | (none: UDCode uses it from here) |
