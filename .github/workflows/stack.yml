@@ -259,6 +259,12 @@ jobs:
           # base reads its GNUstep.conf from beside its DLL, all Windows paths.
           cat stderr.txt
           ! grep -q "is not an absolute path" stderr.txt
+          # The prefix carries its own ICU (build-gnustep.sh's ship_icu): with
+          # MSYS2's moved out of the way, the program still starts.
+          for f in "$MINGW_PREFIX"/bin/libicu*.dll; do mv "$f" "$f.away"; done
+          out=$(./obj/hello 2>/dev/null | tr -d '\r') || true
+          for f in "$MINGW_PREFIX"/bin/libicu*.dll.away; do mv "$f" "${f%.away}"; done
+          [ "$out" = "hello 7 8 10" ]
           # Core Data (FreeCoreData), the stack's: a program that links it
           mkdir -p "$(cygpath -u "$RUNNER_TEMP")/coredata" && cd "$(cygpath -u "$RUNNER_TEMP")/coredata"
           cp "$(cygpath -u "$GITHUB_WORKSPACE")/Scripts/coredata-check.m" .

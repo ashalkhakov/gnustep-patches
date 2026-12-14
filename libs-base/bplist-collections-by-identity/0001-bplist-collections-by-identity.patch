@@ -1,4 +1,4 @@
-From 9885a66f53949c3fe5a3d4e2c1430d97f67c8dd2 Mon Sep 17 00:00:00 2001
+From 2f1fe27c417ea265d4a42ecd4d7f999f5047fa28 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Sat, 31 Oct 2026 01:14:18 +0500
 Subject: [PATCH] NSPropertyList: a binary property list's collections told
