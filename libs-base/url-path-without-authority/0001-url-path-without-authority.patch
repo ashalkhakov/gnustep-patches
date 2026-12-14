@@ -1,4 +1,4 @@
-From 0717ddec9aa3ecc5c2db3afe276f4a6c5a455505 Mon Sep 17 00:00:00 2001
+From 572279647119b9f7220467f0356961025796ba9a Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Sat, 7 Nov 2026 10:04:01 +0000
 Subject: [PATCH] NSURL: a <scheme>:/<path> URL has its path, as on macOS

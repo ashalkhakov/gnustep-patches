@@ -1,4 +1,4 @@
-From d7d37cf33f391a11097a3f410ff464f0de967eb8 Mon Sep 17 00:00:00 2001
+From 3c59778e633f2abee350c74ea5c07c6b36816da8 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Thu, 5 Nov 2026 14:57:35 +0000
 Subject: [PATCH] NSPredicate: a string constant's format is always a quoted
@@ -35,10 +35,10 @@ Patch done with help of AI.
  create mode 100644 Tests/base/NSPredicate/stringConstantFormat.m
 
 diff --git a/Source/NSPredicate.m b/Source/NSPredicate.m
-index 5dbb60b30..c61f72b2b 100644
+index a52268ddb..c19daca4e 100644
 --- a/Source/NSPredicate.m
 +++ b/Source/NSPredicate.m
-@@ -2462,11 +2462,30 @@ - (NSString *) description
+@@ -2473,11 +2473,30 @@ - (NSString *) description
      }
    if ([_obj isKindOfClass: [NSString class]])
      {
