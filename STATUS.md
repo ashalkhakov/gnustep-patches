@@ -1826,6 +1826,12 @@ reverse-applies to master.  Nothing carried a copy.
 [#948](https://github.com/gnustep/libs-base/pull/948), rebased onto that master;
 nothing upstream had touched NSPropertyList.m since it was proven.
 
+`subquery-of-nil` was added on 2026-12-15, from FreeCoreData: a SUBQUERY
+over a nil collection answered an empty array, so its `@count` was 0, where
+macOS answers nil (and `@count` nil: `!= 0` holds, `== 0` does not).
+Its test fails 4 checks without the fix; with every libs-base patch here
+applied to master d9af1bf, NSPredicate passes 466.
+
 `xml-remove-namespace-in-use` is not one on its own: on master its own
 test still fails one check (an attribute's URI) unless
 `xml-detached-namespaces` is applied first.  With both, and with
@@ -1839,6 +1845,7 @@ without its own change.  The three go together, in that order.
 | `block-imp-stride` | libobjc2 | test | not sent (libobjc2 takes no code written with LLMs) | (none: FreeCoreData's relationship setters use it from here) |
 | `predicate-secure-coding` | libs-base | test | not sent yet ([#766](https://github.com/gnustep/libs-base/issues/766)) | (none: FreeCoreData will use it from here) |
 | `predicate-string-escapes` | libs-base | test | not sent yet | (none: FreeCoreData and ORMKit's apps use it from here) |
+| `subquery-of-nil` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
 | `arc4random-glibc` | libs-base | test | not sent yet | (none: every app built on the stack uses it from here, on glibc before 2.36 and on Windows; HomeRow's and UDCalc's shims are gone) |
 | `windows-stdin-pipe` | libs-base | test | not sent yet | (none: UDCode's debug adapter on Windows uses it from here) |
 | `windows-precise-time` | libs-base | test | not sent yet | (none: UDCodeKit's timing tests use it from here) |
