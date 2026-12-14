@@ -1,4 +1,4 @@
-From 3418a58c717742a7f2ed7252760ed75c85901806 Mon Sep 17 00:00:00 2001
+From 163888b697e4806958922be06ca3868e4f4aa93d Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Tue, 10 Nov 2026 11:06:32 +0000
 Subject: [PATCH] NSBundle: a library's resources found under its major version

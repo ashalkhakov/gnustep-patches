@@ -1,4 +1,4 @@
-From 980fd6c5b056162e8de45d244c33372f334a2eaa Mon Sep 17 00:00:00 2001
+From dcde24653be68e0723f74c9930156b44246e783a Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Mon, 19 Oct 2026 16:12:48 +0000
 Subject: [PATCH] Parse decimal numbers when a number formatter generates them

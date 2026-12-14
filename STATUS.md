@@ -1794,10 +1794,23 @@ reverse-applies to master.
 upstream had touched NSPredicate since it was proven.
 `nsdate-small-date-tag` left on 2026-12-12: rfm made the same change to
 `isSmallDate()` himself, d680f0b73 ("Fix test for small object date..."),
-restyling it and the functions above it, without our test; #937 stays
-open.  `nsdate-tagged-roundtrip` was rebased onto that master (443cc295c):
-only the declaration of `isSmallDate()`, now upstream's style, was in its
-context.  Every patch here applies, in order, to that master.
+restyling it and the functions above it, without our test; Richard
+Frith-Macdonald closed #937 the same day.  `nsdate-tagged-roundtrip` was
+rebased onto that master (443cc295c): only the declaration of
+`isSmallDate()`, now upstream's style, was in its context.  Every patch here applies, in order, to that
+master.
+
+`locale-currency-name` ([#936](https://github.com/gnustep/libs-base/pull/936), c70625fff) and
+`predicate-aggregate-of-nil`
+([#939](https://github.com/gnustep/libs-base/pull/939), db07043af) were merged unchanged on
+2026-12-12 and have left; both reverse-apply to master dacf5d80d.
+Nothing carried a copy.  Then, an hour or more apart, each rebased onto
+that master: `numberformatter-parse-decimal` as
+[#944](https://github.com/gnustep/libs-base/pull/944), `nsbundle-library-major-version` as
+[#945](https://github.com/gnustep/libs-base/pull/945) and `predicate-ordering-without-compare`
+as [#946](https://github.com/gnustep/libs-base/pull/946).  The last was proven again on
+dacf5d80d, as #928 and #939 had changed NSPredicate.m: its test fails 30
+checks without the fix, and NSPredicate passes 405 with it.
 
 `xml-remove-namespace-in-use` is not one on its own: on master its own
 test still fails one check (an attribute's URI) unless
@@ -1811,8 +1824,7 @@ without its own change.  The three go together, in that order.
 | `autoreleased-return-value` | libobjc2 | test | [#426](https://github.com/gnustep/libobjc2/pull/426) closed unmerged | (none: ODataStore works around it) |
 | `block-imp-stride` | libobjc2 | test | not sent (libobjc2 takes no code written with LLMs) | (none: FreeCoreData's relationship setters use it from here) |
 | `predicate-secure-coding` | libs-base | test | not sent yet ([#766](https://github.com/gnustep/libs-base/issues/766)) | (none: FreeCoreData will use it from here) |
-| `predicate-aggregate-of-nil` | libs-base | test | [#939](https://github.com/gnustep/libs-base/pull/939) | (none: FreeCoreData will use it from here) |
-| `predicate-ordering-without-compare` | libs-base | test | not sent yet | (none: FreeCoreData will use it from here) |
+| `predicate-ordering-without-compare` | libs-base | test | [#946](https://github.com/gnustep/libs-base/pull/946) | (none: FreeCoreData will use it from here) |
 | `predicate-string-escapes` | libs-base | test | not sent yet | (none: FreeCoreData and ORMKit's apps use it from here) |
 | `arc4random-glibc` | libs-base | test | not sent yet | (none: every app built on the stack uses it from here, on glibc before 2.36 and on Windows; HomeRow's and UDCalc's shims are gone) |
 | `windows-stdin-pipe` | libs-base | test | not sent yet | (none: UDCode's debug adapter on Windows uses it from here) |
@@ -1824,7 +1836,7 @@ without its own change.  The three go together, in that order.
 | `xml-remove-namespace-in-use` | libs-base | test | not sent yet (after `xml-detached-namespaces`) | (none: ORMKit uses it from here) |
 | `xml-set-namespaces-in-use` | libs-base | test | not sent yet (after `xml-remove-namespace-in-use`) | (none: WorkflowKit's BPMN editor uses it from here) |
 | `formatter-keyed-attributes` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
-| `numberformatter-parse-decimal` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
+| `numberformatter-parse-decimal` | libs-base | test | [#944](https://github.com/gnustep/libs-base/pull/944) | (none: ORMKit's apps use it from here) |
 | `keyed-archive-value-classes` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
 | `nsdateformatter-settings` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`) | (none: ORMKit's apps use it from here) |
 | `nsnumberformatter-settings` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`) | (none: ORMKit's apps use it from here) |
@@ -1915,7 +1927,6 @@ without its own change.  The three go together, in that order.
 | `tablecolumn-binds-table` | libs-gui | test | not sent yet | (none: Logbook uses it from here) |
 | `thread-exit-after-atexit` | libs-base | test | not sent yet | (none: Logbook uses it from here) |
 | `xib-custom-view-identifier` | libs-gui | test | not sent yet | (none: Logbook uses it from here) |
-| `locale-currency-name` | libs-base | test | [#936](https://github.com/gnustep/libs-base/pull/936) | (none: Logbook uses it from here) |
 | `nsbundle-windows-exe` | libs-base | test | not sent yet | (none: FreeCoreData's CDLauncher has a workaround until the stack has it) |
 | `nstask-windows-gui-shown` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
 | `pdf-lent-image` | cairo | repro (`pdf-pad-win32.c`) | not sent yet (by hand) | (none: the Windows stack builds cairo with it) |
@@ -1928,7 +1939,7 @@ without its own change.  The three go together, in that order.
 | `splitview-adjust-last-subview` | libs-gui | test | not sent yet | (none: FreeCoreData's ModelBuilder uses it from here) |
 | `menu-update-delegate-once` | libs-gui | test | not sent yet | (none: FreeCoreData's ModelBuilder uses it from here) |
 | `predicate-editor-criteria` | libs-gui | test | not sent yet | (none: FreeCoreData's ModelBuilder uses it from here) |
-| `nsbundle-library-major-version` | libs-base | test | not sent yet | (none: WorkflowKit's installed library finds its model with it; Logbook's server first) |
+| `nsbundle-library-major-version` | libs-base | test | [#945](https://github.com/gnustep/libs-base/pull/945) | (none: WorkflowKit's installed library finds its model with it; Logbook's server first) |
 | `predicate-string-constant-format` | libs-base | test | not sent yet | (none: FreeCoreData's ModelBuilder uses it from here) |
 | `popup-button-state-image` | libs-gui | test | not sent yet | (none: every app with a pop-up from a nib uses it from here) |
 | `supplemental-target` | libs-gui | test | not sent yet | (none: UDCode uses it from here) |

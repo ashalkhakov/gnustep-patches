@@ -1,4 +1,4 @@
-From 015a9b280d78a539f5ab62400e3b98b7565e5ed8 Mon Sep 17 00:00:00 2001
+From 2fb837f945af668fad153b18191e7628d1af034a Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Mon, 19 Oct 2026 05:04:21 +0000
 Subject: [PATCH] NSPredicate: ordering a value with no compare: of its own
@@ -30,10 +30,10 @@ Patch done with help of AI.
  create mode 100644 Tests/base/NSPredicate/orderingWithoutCompare.m
 
 diff --git a/Source/NSPredicate.m b/Source/NSPredicate.m
-index 5dbb60b30..204e96dff 100644
+index a1e9b1e68..a52268ddb 100644
 --- a/Source/NSPredicate.m
 +++ b/Source/NSPredicate.m
-@@ -1559,7 +1559,9 @@ - (BOOL) _evaluateLeftValue: (id)leftResult
+@@ -1567,7 +1567,9 @@ - (BOOL) _evaluateLeftValue: (id)leftResult
            comparisonResult = [leftResult compare:rightResult
                                           options:compareOptions];
          }
