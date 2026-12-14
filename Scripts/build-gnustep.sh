@@ -456,6 +456,38 @@ build_gsupdater() {
     fi
 }
 
+# ICU's DLLs are named by its major version (libicuuc78.dll), and MSYS2
+# moves to the next major version without keeping the last one: a prefix
+# that linked MSYS2's ICU would then find none, and every program on it
+# would exit 127 before main. So the prefix carries the ICU it was built
+# with, in its bin beside cairo: the DLLs its own DLLs and programs import,
+# with what those import in turn (libicudt, the data), and ICU's licence.
+ship_icu() {
+    msys_bin=${MINGW_PREFIX:-/clang64}/bin
+    queue=$(find "$PREFIX" \( -iname '*.dll' -o -iname '*.exe' \) ! -iname 'libicu*' -exec objdump -p {} \; \
+        | sed -n 's/.*DLL Name: \(libicu[a-z]*[0-9]*\.dll\)$/\1/p' | sort -u)
+    if [ -z "$queue" ]; then
+        echo "build-gnustep: nothing in $PREFIX imports ICU" >&2
+        exit 1
+    fi
+    while [ -n "$queue" ]; do
+        set -- $queue
+        dll=$1; shift; queue="$*"
+        [ -f "$PREFIX/bin/$dll" ] && continue
+        cp "$msys_bin/$dll" "$PREFIX/bin/"
+        queue="$queue $(objdump -p "$PREFIX/bin/$dll" | sed -n 's/.*DLL Name: \(libicu[a-z]*[0-9]*\.dll\)$/\1/p')"
+        queue=$(echo $queue)
+    done
+    set -- "${MINGW_PREFIX:-/clang64}"/share/icu/*/LICENSE
+    if [ "$#" != 1 ] || [ ! -f "$1" ]; then
+        echo "build-gnustep: not one ICU licence under ${MINGW_PREFIX:-/clang64}/share/icu: $*" >&2
+        exit 1
+    fi
+    mkdir -p "$PREFIX/share/licenses/icu"
+    cp "$1" "$PREFIX/share/licenses/icu/LICENSE"
+    say "ICU in $PREFIX/bin: $(cd "$PREFIX/bin" && ls libicu*.dll | tr '\n' ' ')"
+}
+
 # ------------------------------------------------------------------ #
 # Verification - run after a build and after a cache restore, because a
 # prefix that came out of a cache can be wrong in exactly the same ways.
@@ -501,6 +533,17 @@ verify() {
     if ! links_of "$base" | grep -qi icu; then
         echo "verify: $base is not linked against ICU (is libicu-dev installed?)" >&2
         failed=1
+    fi
+
+    # Every ICU DLL the prefix imports is one it carries (see ship_icu).
+    if [ "$WINDOWS" = 1 ]; then
+        for dll in $(find "$PREFIX" \( -iname '*.dll' -o -iname '*.exe' \) -exec objdump -p {} \; \
+                | sed -n 's/.*DLL Name: \(libicu[a-z]*[0-9]*\.dll\)$/\1/p' | sort -u); do
+            if [ ! -f "$PREFIX/bin/$dll" ]; then
+                echo "verify: $dll is imported but not in $PREFIX/bin: the prefix would run only beside MSYS2's ICU of the same version" >&2
+                failed=1
+            fi
+        done
     fi
 
     case " $COMPONENTS " in
@@ -611,6 +654,8 @@ for component in $COMPONENTS; do
         *) echo "build-gnustep: unknown component $component" >&2; exit 2 ;;
     esac
 done
+
+if [ "$WINDOWS" = 1 ]; then ship_icu; fi
 
 verify            # set -e: a prefix that fails verification fails the build
 
