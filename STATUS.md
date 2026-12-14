@@ -1831,6 +1831,11 @@ over a nil collection answered an empty array, so its `@count` was 0, where
 macOS answers nil (and `@count` nil: `!= 0` holds, `== 0` does not).
 Its test fails 4 checks without the fix; with every libs-base patch here
 applied to master d9af1bf, NSPredicate passes 466.
+`predicate-string-ordering` was added the same day, also from FreeCoreData:
+without an option, two strings were ordered literally, so `"été" < "f"`
+was false; macOS orders them as `-compare:` does, and literally only with
+`[c]`, `[d]` or `[n]`.  Its test fails 6 checks without the fix; with
+every libs-base patch applied to master d9af1bf, NSPredicate passes 478.
 
 `xml-remove-namespace-in-use` is not one on its own: on master its own
 test still fails one check (an attribute's URI) unless
@@ -1846,6 +1851,7 @@ without its own change.  The three go together, in that order.
 | `predicate-secure-coding` | libs-base | test | not sent yet ([#766](https://github.com/gnustep/libs-base/issues/766)) | (none: FreeCoreData will use it from here) |
 | `predicate-string-escapes` | libs-base | test | not sent yet | (none: FreeCoreData and ORMKit's apps use it from here) |
 | `subquery-of-nil` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
+| `predicate-string-ordering` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
 | `arc4random-glibc` | libs-base | test | not sent yet | (none: every app built on the stack uses it from here, on glibc before 2.36 and on Windows; HomeRow's and UDCalc's shims are gone) |
 | `windows-stdin-pipe` | libs-base | test | not sent yet | (none: UDCode's debug adapter on Windows uses it from here) |
 | `windows-precise-time` | libs-base | test | not sent yet | (none: UDCodeKit's timing tests use it from here) |
