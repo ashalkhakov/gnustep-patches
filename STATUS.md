@@ -1819,6 +1819,12 @@ set in place of a pool, the expected path with its symlinks resolved).
 Nothing carried a copy.  `thread-exit-after-atexit` was sent next as
 [#947](https://github.com/gnustep/libs-base/pull/947), rebased onto that master (d820bd397);
 nothing upstream had touched NSThread.m since it was proven.
+`predicate-ordering-without-compare` ([#946](https://github.com/gnustep/libs-base/pull/946),
+7f80e67dd) was merged unchanged on 2026-12-14 and has left; it
+reverse-applies to master.  Nothing carried a copy.
+`bplist-collections-by-identity` was sent next as
+[#948](https://github.com/gnustep/libs-base/pull/948), rebased onto that master;
+nothing upstream had touched NSPropertyList.m since it was proven.
 
 `xml-remove-namespace-in-use` is not one on its own: on master its own
 test still fails one check (an attribute's URI) unless
@@ -1832,7 +1838,6 @@ without its own change.  The three go together, in that order.
 | `autoreleased-return-value` | libobjc2 | test | [#426](https://github.com/gnustep/libobjc2/pull/426) closed unmerged | (none: ODataStore works around it) |
 | `block-imp-stride` | libobjc2 | test | not sent (libobjc2 takes no code written with LLMs) | (none: FreeCoreData's relationship setters use it from here) |
 | `predicate-secure-coding` | libs-base | test | not sent yet ([#766](https://github.com/gnustep/libs-base/issues/766)) | (none: FreeCoreData will use it from here) |
-| `predicate-ordering-without-compare` | libs-base | test | [#946](https://github.com/gnustep/libs-base/pull/946) | (none: FreeCoreData will use it from here) |
 | `predicate-string-escapes` | libs-base | test | not sent yet | (none: FreeCoreData and ORMKit's apps use it from here) |
 | `arc4random-glibc` | libs-base | test | not sent yet | (none: every app built on the stack uses it from here, on glibc before 2.36 and on Windows; HomeRow's and UDCalc's shims are gone) |
 | `windows-stdin-pipe` | libs-base | test | not sent yet | (none: UDCode's debug adapter on Windows uses it from here) |
@@ -1889,7 +1894,7 @@ without its own change.  The three go together, in that order.
 | `nsopen-windows-path` | libs-gui | test | not sent yet | (none: ORMDesigner on Windows uses it from here) |
 | `document-legacy-forwards` | libs-gui | test | not sent yet | (none: ORMDesigner on Windows uses it from here) |
 | `urlsession-windows-write` | libs-base | test | not sent yet | (none: LogBook's sync on Windows uses it from here) |
-| `bplist-collections-by-identity` | libs-base | test | not sent yet | (none: FreeCoreData's SQLite store, as LogBook makes them, uses it from here) |
+| `bplist-collections-by-identity` | libs-base | test | [#948](https://github.com/gnustep/libs-base/pull/948) | (none: FreeCoreData's SQLite store, as LogBook makes them, uses it from here) |
 | `layoutmanager-should-set-line-fragment-rect` | libs-gui | test | not sent yet | (none: UDCode's diff editor will use it from here) |
 | `textfield-binding-end-editing` | libs-gui | test | not sent yet | (none: XFormsKit's designer uses it from here) |
 | `textview-field-editor-undo` | libs-gui | test | not sent yet | (none: XFormsKit's designer uses it from here) |
