@@ -1816,7 +1816,9 @@ rewrote the change himself, d820bd397 ("Fixes based on #945"): the full
 interface version is tried first, then the major version alone, as ours
 did.  He took our `NSBundle/libraryVersion.m` with small changes (a test
 set in place of a pool, the expected path with its symlinks resolved).
-Nothing carried a copy.
+Nothing carried a copy.  `thread-exit-after-atexit` was sent next as
+[#947](https://github.com/gnustep/libs-base/pull/947), rebased onto that master (d820bd397);
+nothing upstream had touched NSThread.m since it was proven.
 
 `xml-remove-namespace-in-use` is not one on its own: on master its own
 test still fails one check (an attribute's URI) unless
@@ -1931,7 +1933,7 @@ without its own change.  The three go together, in that order.
 | `uuid-compare` | libs-base | test | not sent yet | (none: Logbook's server uses it from here) |
 | `kvo-nested-value-kept` | libs-base | test | not sent yet | (none: Logbook uses it from here) |
 | `tablecolumn-binds-table` | libs-gui | test | not sent yet | (none: Logbook uses it from here) |
-| `thread-exit-after-atexit` | libs-base | test | not sent yet | (none: Logbook uses it from here) |
+| `thread-exit-after-atexit` | libs-base | test | [#947](https://github.com/gnustep/libs-base/pull/947) | (none: Logbook uses it from here) |
 | `xib-custom-view-identifier` | libs-gui | test | not sent yet | (none: Logbook uses it from here) |
 | `nsbundle-windows-exe` | libs-base | test | not sent yet | (none: FreeCoreData's CDLauncher has a workaround until the stack has it) |
 | `nstask-windows-gui-shown` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |

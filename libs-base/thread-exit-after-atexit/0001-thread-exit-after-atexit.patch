@@ -1,4 +1,4 @@
-From d2a17da9cc095a7a3bbe98c3ee6dd2fb1cc539a4 Mon Sep 17 00:00:00 2001
+From 55509351c5207de4cf30bd0c8b4d4e4448d10361 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Thu, 22 Oct 2026 00:08:55 +0500
 Subject: [PATCH] A thread ending after NSValue's exit clean-up does not abort
