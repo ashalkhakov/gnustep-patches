@@ -38,11 +38,15 @@
 #                    cairo as theirs, with the patches here
 #   FREECOREDATA_REF default a FreeCoreData release (v0.12.3): Core Data,
 #                    moved on purpose
+#   TOOLS_XCTEST_REF default a release (v0.9.0) of Daniel Boyd's fork,
+#                    danjboyd/tools-xctest: upstream's xctest has no -host,
+#                    which libs-xcode's buildtool test runs hosted tests with
 set -eu
 
 EAU_REF=${EAU_REF:-01be00b5216b0ad508f30d66fa0d6734f44052c2}
 CAIRO_REF=${CAIRO_REF:-1.18.6}
 FREECOREDATA_REF=${FREECOREDATA_REF:-v0.12.3}
+TOOLS_XCTEST_REF=${TOOLS_XCTEST_REF:-v0.9.0}
 
 PATCHES_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 
@@ -56,7 +60,7 @@ case "$(uname -s)" in
     MINGW*|MSYS*) theme=winuxtheme; cairo=cairo ;;
     *)            theme=eau; cairo= ;;
 esac
-COMPONENTS=${COMPONENTS:-"$cairo libobjc2 libdispatch tools-make libs-base libs-gui libs-back $theme tools-xctest freecoredata gsupdater"}
+COMPONENTS=${COMPONENTS:-"$cairo libobjc2 libdispatch tools-make libs-base libs-gui libs-back $theme tools-xctest libs-xcode freecoredata gsupdater"}
 PATCHES=${PATCHES:-all}
 CC=${CC:-clang}
 CXX=${CXX:-clang++}
@@ -422,9 +426,21 @@ build_winuxtheme() {
 }
 
 build_tools_xctest() {
-    fetch tools-xctest https://github.com/gnustep/tools-xctest.git
+    fetch tools-xctest https://github.com/danjboyd/tools-xctest.git
+    apply_patches_for tools-xctest "$SOURCES/tools-xctest"
     gnustep_sh
     (cd "$SOURCES/tools-xctest" && make -j"$JOBS" && make install)
+}
+
+# Xcode projects built on GNUstep: XCode.framework, buildtool (xcodebuild's
+# options) and the generators it loads; not Ycode, nor libs-xcode's tests.
+build_libs_xcode() {
+    fetch libs-xcode https://github.com/gnustep/libs-xcode.git
+    apply_patches_for libs-xcode "$SOURCES/libs-xcode"
+    gnustep_sh
+    for part in XCode Generators Tools; do
+        (cd "$SOURCES/libs-xcode/$part" && make -j"$JOBS" && make install)
+    done
 }
 
 # Core Data, which on a Mac is the system's: FreeCoreData's framework and its
@@ -598,6 +614,30 @@ verify() {
             ;;
     esac
 
+    # xctest -host is how buildtool test runs a target inside its TEST_HOST;
+    # it preloads libXCTestHost, which there is none of on Windows.
+    case " $COMPONENTS " in
+        *" tools-xctest "*)
+            if ! find "$PREFIX" -maxdepth 6 -name 'XCTest.h' | grep -q .; then
+                echo "verify: no XCTest in $PREFIX" >&2
+                failed=1
+            elif [ "$WINDOWS" = 0 ] && ! find "$PREFIX" -maxdepth 6 -name 'libXCTestHost.so*' | grep -q .; then
+                echo "verify: no libXCTestHost in $PREFIX: xctest has no -host" >&2
+                failed=1
+            fi
+            ;;
+    esac
+
+    case " $COMPONENTS " in
+        *" libs-xcode "*)
+            if ! find "$PREFIX" -maxdepth 6 -type d -name 'XCode.framework' | grep -q . \
+                || ! find "$PREFIX" -maxdepth 5 \( -name buildtool -o -name buildtool.exe \) | grep -q .; then
+                echo "verify: no libs-xcode (XCode.framework, buildtool) in $PREFIX" >&2
+                failed=1
+            fi
+            ;;
+    esac
+
     case " $COMPONENTS " in
         *" gsupdater "*)
             if ! find "$PREFIX" -maxdepth 6 -name 'GSUpdater.h' | grep -q .; then
@@ -649,6 +689,7 @@ for component in $COMPONENTS; do
         eau)            build_eau ;;
         winuxtheme)     build_winuxtheme ;;
         tools-xctest)   build_tools_xctest ;;
+        libs-xcode)     build_libs_xcode ;;
         freecoredata)   build_freecoredata ;;
         gsupdater)      build_gsupdater ;;
         *) echo "build-gnustep: unknown component $component" >&2; exit 2 ;;

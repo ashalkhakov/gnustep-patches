@@ -63,9 +63,10 @@ gnustep-patches-<version>-ubuntu22.04-aarch64.tar.xz
 to its release: `opt/gnustep`, unpacked at `/`. Ubuntu 22.04, the oldest LTS
 in support, so that what is built on it runs on anything newer; every
 component any application uses (libobjc2, libdispatch, tools-make, libs-base,
-libs-gui, libs-back, libs-corebase, libs-opal, the Eau theme, tools-xctest,
-FreeCoreData's Core Data framework and its model compiler, momc, at a
-release, and GSUpdater, the stack's own, in `Components/GSUpdater`), with the
+libs-gui, libs-back, libs-corebase, libs-opal, the Eau theme, tools-xctest
+(Daniel Boyd's fork, at a release, for its `-host`), libs-xcode's
+XCode.framework and buildtool, FreeCoreData's Core Data framework and its
+model compiler, momc, at a release, and GSUpdater, the stack's own, in `Components/GSUpdater`), with the
 patches applied. Core Data is the stack's, as it is the system's on a Mac, so
 that an application and the plug-ins it loads (UDCode and its extensions)
 link one copy of it. `/opt/gnustep/share/gnustep-patches` says what it
