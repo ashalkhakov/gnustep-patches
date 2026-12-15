@@ -24,9 +24,11 @@ git am /path/to/gnustep-patches/<project>/<fix>/0001-*.patch
 git push fork fix/<name>
 ```
 
-Record the pull request in `STATUS.md`. When it merges, delete the fix from
-here *and* from every repository the table lists as carrying a copy, in the
-same pass.
+Record the pull request in `STATUS.md`'s Carried table. When it merges,
+delete the fix from here *and* from every repository the table lists as
+carrying a copy, and move its row to "Gone upstream", in the same pass.
+STATUS.md says what is, not what happened: no dated narrative of sends and
+merges (the git log has that).
 
 ## The order of work
 

@@ -15,7 +15,7 @@ from source" shell. One copy, consumed by all of them, is the point.
 <upstream-project>/<fix>/0001-<fix>.patch   a complete commit: subject, body, diff
 <upstream-project>/<fix>/<repro>.m          a program that fails without it, where one exists
 <upstream-project>/<fix>/NOTES.md           longer context, where there is any
-STATUS.md                                   every fix, its state, and who carries a copy
+STATUS.md                                   the fixes carried, their state, and those gone upstream
 Scripts/apply-patches.sh                    apply one project's patches to a checkout
 Scripts/build-gnustep.sh                    build the patched stack into a prefix
 Scripts/packages-ubuntu.txt                 what building on it needs, on Ubuntu 22.04
@@ -46,7 +46,8 @@ request that adds a failing-before test there is a much easier yes.
 
 Record the pull request in [STATUS.md](STATUS.md). When it is merged, delete
 the fix from this repository *and* from every repository the status table
-lists as carrying a copy, in the same pass.
+lists as carrying a copy, and move its row to "Gone upstream", in the same
+pass.
 
 ## The stack, published
 
