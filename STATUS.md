@@ -1852,6 +1852,14 @@ upstream had touched NSURL.m since it was proven again on 01c5641d7.
 proven again on it, as NSPredicate.m and NSUUID had changed: the first
 fails 5 checks without its change and NSPredicate passes 414 with it; the
 second fails 6 and NSUUID passes 35.
+Richard Frith-Macdonald asked on #950 how the change works with
+NSURLComponents, with tests showing it consistent with macOS.  Its
+components' -URL wrote "//" whatever the parts, and a URL resolved
+against one took its base's missing authority where macOS writes an empty
+one; both are fixed in #950 now, with
+`Tests/base/NSURL/components-without-authority.m` (30 checks, all passing
+on macOS 15.8).  On master f9cb3e546 it fails 13 checks, 7 with the
+version first sent; with the revised commit all 1779 NSURL checks pass.
 
 `xml-remove-namespace-in-use` is not one on its own: on master its own
 test still fails one check (an attribute's URI) unless
