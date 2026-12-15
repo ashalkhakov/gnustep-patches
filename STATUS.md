@@ -12,7 +12,7 @@ works.
 
 ## Carried
 
-120 fixes.  "Used by" names who needs it; "(none: …)" means no other
+119 fixes.  "Used by" names who needs it; "(none: …)" means no other
 repository holds a copy of the patch, only this one.
 
 | Fix | Project | Test | Pull request | Used by |
@@ -25,12 +25,9 @@ repository holds a copy of the patch, only this one.
 | `predicate-string-ordering` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
 | `arc4random-glibc` | libs-base | test | not sent yet | (none: every app built on the stack uses it from here, on glibc before 2.36 and on Windows; HomeRow's and UDCalc's shims are gone) |
 | `windows-stdin-pipe` | libs-base | test | not sent yet | (none: UDCode's debug adapter on Windows uses it from here) |
-| `windows-near-far` | libs-base | test | [#961](https://github.com/gnustep/libs-base/pull/961) | (none: ORMKit on Windows uses it from here) |
 | `framework-dll-install-build-dir` | tools-make | none (NOTES.md has the reproduction) | not sent yet | (none: UDCodeKit's Windows install uses it from here) |
 | `collection-copy-is-shallow` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
-| `xml-detached-namespaces` | libs-base | test | [#959](https://github.com/gnustep/libs-base/pull/959) | (none: ORMKit uses it from here) |
-| `xml-remove-namespace-in-use` | libs-base | test | [#959](https://github.com/gnustep/libs-base/pull/959) (its second commit) | (none: ORMKit uses it from here) |
-| `xml-set-namespaces-in-use` | libs-base | test | not sent yet (after `xml-remove-namespace-in-use`) | (none: WorkflowKit's BPMN editor uses it from here) |
+| `xml-set-namespaces-in-use` | libs-base | test | not sent yet | (none: WorkflowKit's BPMN editor uses it from here) |
 | `formatter-keyed-attributes` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
 | `keyed-archive-value-classes` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
 | `nsdateformatter-settings` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`) | (none: ORMKit's apps use it from here) |
@@ -138,7 +135,6 @@ repository holds a copy of the patch, only this one.
 | `supplemental-target` | libs-gui | test | not sent yet | (none: UDCode uses it from here) |
 | `popup-menu-items` | libs-gui | test | not sent yet | (none: every app with a bound pop-up from a nib uses it from here) |
 | `attribute-type-declared` | libs-gui | test | not sent yet | (none: Logbook's form host, with FreeCoreData, uses it from here) |
-| `windows-pipe-available-data` | libs-base | test | [#962](https://github.com/gnustep/libs-base/pull/962) | (none: UDQuakeTools' script debugger on Windows uses it from here) |
 | `open-panel-sheet` | plugins-themes-WinUXTheme | none (`openpanel-sheet.m` is the reproduction) | not sent yet | (none: every Windows app on the stack uses it from here) |
 
 ## Sending
@@ -153,11 +149,8 @@ repository holds a copy of the patch, only this one.
   whose libxml2 builds code that Ubuntu's 2.9 compiles out).
 - Upstream commits end with "Patch done with help of AI." and carry no
   Claude trailer; the pull request's description is the commit message.
-- The XML namespace fixes go in order: `xml-detached-namespaces` with
-  `xml-remove-namespace-in-use` (the first alone makes
-  `test_nsxml_namespace.m` read freed memory), then
-  `xml-set-namespaces-in-use`.  The Pull request column gives the
-  other orderings ("after …", "needs …").
+- The Pull request column gives the order where one fix needs another
+  ("after …", "needs …").
 - libobjc2 takes no code written with LLMs: `autoreleased-return-value`
   and `block-imp-stride` stay here.
 - Gershwin takes pull requests against `dev` only (see `CLAUDE.md`).
@@ -217,8 +210,8 @@ repository holds a copy of the patch, only this one.
 | `notificationqueue-unregister` | libs-base | not sent | fixed upstream independently, 649b3efbd ([#933](https://github.com/gnustep/libs-base/pull/933)) |
 | `nsbundle-library-major-version` | libs-base | [#945](https://github.com/gnustep/libs-base/pull/945) | closed; rfm rewrote it with our test, d820bd397 (2026-12-14) |
 | `nsdate-small-date-tag` | libs-base | [#937](https://github.com/gnustep/libs-base/pull/937) | closed; rfm made the same change, d680f0b73 (2026-12-12) |
-| `nsxml-default-namespace` | libs-base | [#820](https://github.com/gnustep/libs-base/pull/820) | merged as fda167ad9 (2026-10-09) |
 | `nsxml-default-namespace-descendants` | libs-base | [#819](https://github.com/gnustep/libs-base/pull/819) | merged as bd71b3b28 (2026-10-10) |
+| `nsxml-default-namespace` | libs-base | [#820](https://github.com/gnustep/libs-base/pull/820) | merged as fda167ad9 (2026-10-09) |
 | `nsxml-placeholder-attributes` | libs-base | [#839](https://github.com/gnustep/libs-base/pull/839) | merged as d7cdfb0b0 (2026-10-11) |
 | `nsxml-prefixed-descendants` | libs-base | [#821](https://github.com/gnustep/libs-base/pull/821) | merged as 3bd932794 (2026-10-11) |
 | `nsxmlelement-addattribute-value-doc` | libs-base | [#822](https://github.com/gnustep/libs-base/pull/822) | merged as de027d06c (2026-10-10) |
@@ -249,8 +242,12 @@ repository holds a copy of the patch, only this one.
 | `urlsession-task-state-signed` | libs-base | [#924](https://github.com/gnustep/libs-base/pull/924) | closed; rfm made the same change, 2e2c50165 (2026-12-09) |
 | `uuid-compare` | libs-base | [#955](https://github.com/gnustep/libs-base/pull/955) | merged as c7e917bb2 (2026-12-15) |
 | `uuid-secure-coding` | libs-base | [#926](https://github.com/gnustep/libs-base/pull/926) | merged as ed18c531b (2026-12-10) |
+| `windows-near-far` | libs-base | [#961](https://github.com/gnustep/libs-base/pull/961) | merged as 1a90d3387 (2026-12-15) |
+| `windows-pipe-available-data` | libs-base | [#962](https://github.com/gnustep/libs-base/pull/962) | merged as ef37550cd (2026-12-15) |
 | `windows-precise-time` | libs-base | [#960](https://github.com/gnustep/libs-base/pull/960) | merged as 1469b2c39 (2026-12-15) |
 | `xml-attributes-dictionary-strings` | libs-base | [#925](https://github.com/gnustep/libs-base/pull/925) | merged as 2eb17fa87 (2026-12-09) |
+| `xml-detached-namespaces` | libs-base | [#959](https://github.com/gnustep/libs-base/pull/959) | merged as 408051a3d (2026-12-15) |
+| `xml-remove-namespace-in-use` | libs-base | [#959](https://github.com/gnustep/libs-base/pull/959) | merged as 408051a3d (2026-12-15), with `xml-detached-namespaces` |
 | `xml-sibling-namespaces` | libs-base | [#927](https://github.com/gnustep/libs-base/pull/927) | merged as 7ff1eebf9 (2026-12-11) |
 | `xmlns-attribute` | libs-base | [#835](https://github.com/gnustep/libs-base/pull/835) | merged as 0d5151b0a (2026-10-10) |
 | `action-sender-lifetime` | libs-gui | [#976](https://github.com/gnustep/libs-gui/pull/976) | withdrawn (2026-10-10): XFormsKit keeps retired controls alive until the event ends |
