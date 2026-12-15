@@ -1,39 +1,55 @@
-From 0717ddec9aa3ecc5c2db3afe276f4a6c5a455505 Mon Sep 17 00:00:00 2001
+From 8bb01c19bffd2a9412fc229666fddce17216df1f Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Sat, 7 Nov 2026 10:04:01 +0000
 Subject: [PATCH] NSURL: a <scheme>:/<path> URL has its path, as on macOS
 
 A URL with a scheme and an absolute path but no authority
-("quarry:/material/b", "untitled:/Untitled-1", VS Code's URIs of its
-virtual file systems) is hierarchical (RFC 3986 section 3: hier-part =
+("example:/dir/b", "untitled:/Untitled-1", VS Code's URIs of its virtual
+file systems) is hierarchical (RFC 3986 section 3: hier-part =
 path-absolute), and macOS gives it its path, last path component,
 extension and path components, and a resource specifier starting with
 the path's slash. GNUstep took it as an opaque URL unless it had "//":
 -path and the rest were nil, -resourceSpecifier lost the slash, and
 -URLByAppendingPathComponent: and the other path-setting methods raised
-(_URLBySettingPath: was given a nil path).
+(_URLBySettingPath: was given a nil path). This came up in an editor
+built on GNUstep whose extensions name their documents with such URLs,
+as VS Code's do.
 
 Such a URL is now generic, with a new noAuthority flag so that building
 its string (buildURL(), and _URLBySettingPath:, which built it from its
 parts through "scheme://") writes no "//": appending a component to
-quarry:/material/b gives quarry:/material/b/d, as on macOS. A relative
-URL resolved against one takes the flag from its base. file: URLs are
-left as they were, and an opaque URL (mailto:a@b.c, quarry:material/b)
-still has no path.
+example:/dir/b gives example:/dir/b/d, as on macOS. A relative URL
+resolved against one is written with an empty authority, as macOS writes
+it (c against example:/dir/b is example:///dir/c). file: URLs are left
+as they were, and an opaque URL (mailto:a@b.c, example:dir/b) still has
+no path.
 
-Tests/base/NSURL/path-without-authority.m checks each of these; its 23
-checks pass on macOS 15, and 10 of them fail without the fix (the set then
-aborts on the exception).
+NSURLComponents takes its parts from NSURL, so it now has the path too,
+and -string writes no "//" when there is no authority, as it already
+did. -URL built its URL through the scheme://host/path initializer,
+which writes "//" whatever the parts are; with no user, password, host
+or port it is now the URL of -string, as on macOS, so a URL, its
+components and their URL agree.
+
+Tests/base/NSURL/path-without-authority.m checks NSURL (24 checks) and
+Tests/base/NSURL/components-without-authority.m checks NSURLComponents
+against the same URLs (30 checks: from a string, from a URL, with a path
+set, made from parts, the root, an empty authority, resolved against a
+base, and a file: URL made from parts). Both pass on macOS 15.8 with
+Apple's Foundation. On master the second fails 13 checks, and 7 with the
+NSURL change alone; with this commit all 1779 NSURL checks pass.
 
 Patch done with help of AI.
 ---
- Source/NSURL.m                            | 40 +++++++++++++-
- Tests/base/NSURL/path-without-authority.m | 63 +++++++++++++++++++++++
- 2 files changed, 102 insertions(+), 1 deletion(-)
+ Source/NSURL.m                                | 44 ++++++++++-
+ .../base/NSURL/components-without-authority.m | 76 +++++++++++++++++++
+ Tests/base/NSURL/path-without-authority.m     | 65 ++++++++++++++++
+ 3 files changed, 184 insertions(+), 1 deletion(-)
+ create mode 100644 Tests/base/NSURL/components-without-authority.m
  create mode 100644 Tests/base/NSURL/path-without-authority.m
 
 diff --git a/Source/NSURL.m b/Source/NSURL.m
-index b42b6fb57..a44a6fd04 100644
+index b42b6fb57..d7e6fb1fb 100644
 --- a/Source/NSURL.m
 +++ b/Source/NSURL.m
 @@ -107,6 +107,7 @@
@@ -93,11 +109,7 @@ index b42b6fb57..a44a6fd04 100644
      || rel->user != 0 || rel->password != 0 || rel->host != 0 || rel->port != 0)
      {
        *ptr++ = '/';
-@@ -1279,9 +1306,15 @@ - (id) initWithString: (NSString*)aUrlString
- 	      if (base != 0)
- 		{
- 		  buf->isGeneric = base->isGeneric;
-+		  buf->noAuthority = base->noAuthority;
+@@ -1282,6 +1309,11 @@ - (id) initWithString: (NSString*)aUrlString
  		}
  	      if (*start == '/')
  		{
@@ -109,7 +121,7 @@ index b42b6fb57..a44a6fd04 100644
  		  buf->pathIsAbsolute = YES;
  		  start++;
  		}
-@@ -2040,6 +2073,11 @@ - (NSString*) path
+@@ -2040,6 +2072,11 @@ - (NSString*) path
    return [self _pathWithEscapes: NO];
  }
  
@@ -121,12 +133,106 @@ index b42b6fb57..a44a6fd04 100644
  - (NSArray*) pathComponents 
  {
    return [[self path] pathComponents];
+@@ -3620,6 +3657,11 @@ - (void) setString: (NSString *)urlString
+ 
+ - (NSURL *) URL
+ {
++  if (nil == internal->_user && nil == internal->_password
++    && nil == internal->_host && nil == internal->_port)
++    {
++      return [NSURL URLWithString: [self string]];
++    }
+   return AUTORELEASE([[NSURL alloc] initWithScheme: [self scheme]
+                                               user: [self user]
+                                           password: [self password]
+diff --git a/Tests/base/NSURL/components-without-authority.m b/Tests/base/NSURL/components-without-authority.m
+new file mode 100644
+index 000000000..0095f99fc
+--- /dev/null
++++ b/Tests/base/NSURL/components-without-authority.m
+@@ -0,0 +1,76 @@
++#import "ObjectTesting.h"
++#import <Foundation/NSString.h>
++#import <Foundation/NSURL.h>
++
++int main()
++{
++  START_SET("NSURLComponents <scheme>:/<path>, a path with no authority")
++
++  NSString		*s = @"example:/dir/b.txt?x=1#top";
++  NSURL			*url = [NSURL URLWithString: s];
++  NSURLComponents	*c;
++
++  c = [NSURLComponents componentsWithString: s];
++  PASS_EQUAL([c scheme], @"example", "from a string: its scheme")
++  PASS([c host] == nil, "from a string: no host")
++  PASS_EQUAL([c path], @"/dir/b.txt", "from a string: the URL's path")
++  PASS_EQUAL([c query], @"x=1", "from a string: its query")
++  PASS_EQUAL([c fragment], @"top", "from a string: its fragment")
++  PASS_EQUAL([c string], s, "from a string: its string is the URL's, with no //")
++  PASS_EQUAL([[c URL] absoluteString], s, "from a string: its URL is the same URL")
++  PASS_EQUAL([[c URL] path], @"/dir/b.txt", "from a string: its URL has the path")
++
++  c = [NSURLComponents componentsWithURL: url resolvingAgainstBaseURL: NO];
++  PASS_EQUAL([c path], [url path], "from the URL: the URL's path")
++  PASS_EQUAL([c string], s, "from the URL: its string is the URL's")
++  PASS([[c URL] isEqual: url], "from the URL: its URL is equal to the URL")
++
++  [c setPath: @"/dir/c d.txt"];
++  PASS_EQUAL([c percentEncodedPath], @"/dir/c%20d.txt",
++    "a path set: percent-encoded")
++  PASS_EQUAL([c string], @"example:/dir/c%20d.txt?x=1#top",
++    "a path set: the string still has no //")
++  PASS_EQUAL([[c URL] absoluteString], @"example:/dir/c%20d.txt?x=1#top",
++    "a path set: so has the URL")
++  PASS_EQUAL([[c URL] path], @"/dir/c d.txt", "a path set: the URL's path")
++
++  c = AUTORELEASE([NSURLComponents new]);
++  [c setScheme: @"example"];
++  [c setPath: @"/a/b"];
++  PASS_EQUAL([c string], @"example:/a/b", "made from parts: no //")
++  PASS_EQUAL([[c URL] absoluteString], @"example:/a/b", "made from parts: its URL")
++  PASS_EQUAL([[c URL] path], @"/a/b", "made from parts: its URL's path")
++
++  c = AUTORELEASE([NSURLComponents new]);
++  [c setScheme: @"example"];
++  [c setPath: @"a/b"];
++  PASS_EQUAL([c string], @"example:a/b", "a relative path: the string")
++  PASS([[c URL] path] == nil, "a relative path: its URL is opaque, with no path")
++
++  c = [NSURLComponents componentsWithString: @"example:/"];
++  PASS_EQUAL([c path], @"/", "the root: its path is /")
++  PASS_EQUAL([[c URL] absoluteString], @"example:/", "the root: its URL")
++
++  c = [NSURLComponents componentsWithString: @"example:///a/b"];
++  PASS_EQUAL([c path], @"/a/b", "an empty authority: the path")
++  PASS_EQUAL([c string], @"example:///a/b", "an empty authority: kept in the string")
++  PASS_EQUAL([[c URL] absoluteString], @"example:///a/b",
++    "an empty authority: kept in the URL")
++
++  c = [NSURLComponents componentsWithURL:
++    [NSURL URLWithString: @"c/d?q" relativeToURL:
++      [NSURL URLWithString: @"example:/a/b"]] resolvingAgainstBaseURL: YES];
++  PASS_EQUAL([c path], @"/a/c/d", "resolved against one: the path")
++  PASS_EQUAL([c string], @"example:///a/c/d?q",
++    "resolved against one: the string, with an empty authority")
++
++  c = AUTORELEASE([NSURLComponents new]);
++  [c setScheme: @"file"];
++  [c setPath: @"/tmp/x"];
++  PASS_EQUAL([c string], @"file:/tmp/x", "a file: URL from parts: the string")
++  PASS_EQUAL([[c URL] path], @"/tmp/x", "a file: URL from parts: its URL's path")
++  PASS([[c URL] isFileURL], "a file: URL from parts: its URL is a file URL")
++
++  END_SET("NSURLComponents <scheme>:/<path>, a path with no authority")
++  return 0;
++}
 diff --git a/Tests/base/NSURL/path-without-authority.m b/Tests/base/NSURL/path-without-authority.m
 new file mode 100644
-index 000000000..a170e8b6c
+index 000000000..f65a4f306
 --- /dev/null
 +++ b/Tests/base/NSURL/path-without-authority.m
-@@ -0,0 +1,63 @@
+@@ -0,0 +1,65 @@
 +#import "ObjectTesting.h"
 +#import <Foundation/NSArray.h>
 +#import <Foundation/NSString.h>
@@ -136,28 +242,28 @@ index 000000000..a170e8b6c
 +{
 +  START_SET("NSURL <scheme>:/<path>, a path with no authority")
 +
-+  NSURL	*url = [NSURL URLWithString: @"quarry:/material/b.mtr?x=1#top"];
-+  NSURL	*root = [NSURL URLWithString: @"quarry:/"];
-+  NSURL	*dir = [NSURL URLWithString: @"quarry:/a/b/"];
-+  NSURL	*opaque = [NSURL URLWithString: @"quarry:material/b"];
++  NSURL	*url = [NSURL URLWithString: @"example:/dir/b.txt?x=1#top"];
++  NSURL	*root = [NSURL URLWithString: @"example:/"];
++  NSURL	*dir = [NSURL URLWithString: @"example:/a/b/"];
++  NSURL	*opaque = [NSURL URLWithString: @"example:dir/b"];
 +  NSURL	*u;
 +
-+  PASS_EQUAL([url absoluteString], @"quarry:/material/b.mtr?x=1#top",
++  PASS_EQUAL([url absoluteString], @"example:/dir/b.txt?x=1#top",
 +    "the string is kept as it is")
-+  PASS_EQUAL([url scheme], @"quarry", "it has its scheme")
++  PASS_EQUAL([url scheme], @"example", "it has its scheme")
 +  PASS([url host] == nil, "it has no host")
-+  PASS_EQUAL([url path], @"/material/b.mtr", "it has its path")
-+  PASS_EQUAL([url relativePath], @"/material/b.mtr", "its relative path is its path")
-+  PASS_EQUAL([url lastPathComponent], @"b.mtr", "its last path component")
-+  PASS_EQUAL([url pathExtension], @"mtr", "its path extension")
++  PASS_EQUAL([url path], @"/dir/b.txt", "it has its path")
++  PASS_EQUAL([url relativePath], @"/dir/b.txt", "its relative path is its path")
++  PASS_EQUAL([url lastPathComponent], @"b.txt", "its last path component")
++  PASS_EQUAL([url pathExtension], @"txt", "its path extension")
 +  PASS_EQUAL([url pathComponents],
-+    ([NSArray arrayWithObjects: @"/", @"material", @"b.mtr", nil]),
++    ([NSArray arrayWithObjects: @"/", @"dir", @"b.txt", nil]),
 +    "its path components")
 +  PASS_EQUAL([url query], @"x=1", "its query")
 +  PASS_EQUAL([url fragment], @"top", "its fragment")
-+  PASS_EQUAL([url resourceSpecifier], @"/material/b.mtr?x=1#top",
++  PASS_EQUAL([url resourceSpecifier], @"/dir/b.txt?x=1#top",
 +    "its resource specifier starts with the path's slash")
-+  PASS([url isEqual: [NSURL URLWithString: @"quarry:/material/b.mtr?x=1#top"]],
++  PASS([url isEqual: [NSURL URLWithString: @"example:/dir/b.txt?x=1#top"]],
 +    "it is equal to another of the same string")
 +
 +  PASS_EQUAL([root path], @"/", "the root's path is /")
@@ -165,24 +271,26 @@ index 000000000..a170e8b6c
 +  PASS_EQUAL([dir path], @"/a/b", "a trailing slash is not in the path")
 +  PASS_EQUAL([dir lastPathComponent], @"b", "nor in the last path component")
 +
-+  u = [[NSURL URLWithString: @"quarry:/material/b"]
++  u = [[NSURL URLWithString: @"example:/dir/b"]
 +    URLByAppendingPathComponent: @"d"];
-+  PASS_EQUAL([u absoluteString], @"quarry:/material/b/d",
++  PASS_EQUAL([u absoluteString], @"example:/dir/b/d",
 +    "a path component appended, still with no authority")
-+  u = [[NSURL URLWithString: @"quarry:/material/b"]
-+    URLByAppendingPathExtension: @"mtr"];
-+  PASS_EQUAL([u absoluteString], @"quarry:/material/b.mtr",
++  u = [[NSURL URLWithString: @"example:/dir/b"]
++    URLByAppendingPathExtension: @"txt"];
++  PASS_EQUAL([u absoluteString], @"example:/dir/b.txt",
 +    "a path extension appended, still with no authority")
-+  u = [[NSURL URLWithString: @"quarry:/material/b"]
++  u = [[NSURL URLWithString: @"example:/dir/b"]
 +    URLByDeletingLastPathComponent];
-+  PASS_EQUAL([u path], @"/material", "the last path component deleted")
++  PASS_EQUAL([u path], @"/dir", "the last path component deleted")
 +
 +  u = [NSURL URLWithString: @"c" relativeToURL:
-+    [NSURL URLWithString: @"quarry:/material/b"]];
-+  PASS_EQUAL([u path], @"/material/c", "a relative path resolved against it")
++    [NSURL URLWithString: @"example:/dir/b"]];
++  PASS_EQUAL([u path], @"/dir/c", "a relative path resolved against it")
++  PASS_EQUAL([u absoluteString], @"example:///dir/c",
++    "resolved, it is written with an empty authority, as on macOS")
 +
 +  PASS([opaque path] == nil, "an opaque URL (no slash) has no path")
-+  PASS_EQUAL([opaque resourceSpecifier], @"material/b",
++  PASS_EQUAL([opaque resourceSpecifier], @"dir/b",
 +    "an opaque URL's resource specifier is all after the scheme")
 +  PASS([[NSURL URLWithString: @"mailto:a@b.c"] path] == nil,
 +    "mailto: has no path")

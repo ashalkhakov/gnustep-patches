@@ -1278,14 +1278,14 @@ fails without it and passes with it.  With every patch here the libs-gui
 suite passes 5767.
 
 Added on 2026-11-07 for UDCode's project systems, whose documents are at
-URLs of an extension's scheme (`quarry:/material/textures/foo`, as VS Code's
+URLs of an extension's scheme (`example:/dir/b`, as VS Code's
 virtual file systems' are): `url-path-without-authority` (libs-base).  A URL
 with a scheme and an absolute path but no `//` was taken as opaque: `-path`,
 `-lastPathComponent`, `-pathExtension` and `-pathComponents` were nil,
 `-resourceSpecifier` lost the path's slash, and
 `-URLByAppendingPathComponent:` raised.  On macOS 15 such a URL is
 hierarchical (RFC 3986's path-absolute) and has all of them; built from its
-parts it keeps having no authority (`quarry:/material/b/d`).
+parts it keeps having no authority (`example:/dir/b/d`).
 `NSURL/path-without-authority.m` passes all 23 against Foundation, fails 10
 without the fix (then aborts on the exception) and passes with it.  On
 master with the fix the libs-base suite passes 14253, failing only as master
@@ -1837,6 +1837,30 @@ was false; macOS orders them as `-compare:` does, and literally only with
 `[c]`, `[d]` or `[n]`.  Its test fails 6 checks without the fix; with
 every libs-base patch applied to master d9af1bf, NSPredicate passes 478.
 
+`thread-exit-after-atexit` ([#947](https://github.com/gnustep/libs-base/pull/947), c76cb0304),
+`numberformatter-parse-decimal`
+([#944](https://github.com/gnustep/libs-base/pull/944), 6f7292c0f) and
+`bplist-collections-by-identity`
+([#948](https://github.com/gnustep/libs-base/pull/948), d9af1bf45) were merged unchanged on
+2026-12-14 and have left; all three reverse-apply to master d9af1bf45.
+Nothing carried a copy.  `url-path-without-authority` was sent next as
+[#950](https://github.com/gnustep/libs-base/pull/950), rebased onto that master; nothing
+upstream had touched NSURL.m since it was proven again on 01c5641d7.
+`predicate-string-constant-format` followed an hour later as
+[#951](https://github.com/gnustep/libs-base/pull/951) and `uuid-compare` an hour after that as
+[#955](https://github.com/gnustep/libs-base/pull/955), both rebased onto that master and
+proven again on it, as NSPredicate.m and NSUUID had changed: the first
+fails 5 checks without its change and NSPredicate passes 414 with it; the
+second fails 6 and NSUUID passes 35.
+Richard Frith-Macdonald asked on #950 how the change works with
+NSURLComponents, with tests showing it consistent with macOS.  Its
+components' -URL wrote "//" whatever the parts, and a URL resolved
+against one took its base's missing authority where macOS writes an empty
+one; both are fixed in #950 now, with
+`Tests/base/NSURL/components-without-authority.m` (30 checks, all passing
+on macOS 15.8).  On master f9cb3e546 it fails 13 checks, 7 with the
+version first sent; with the revised commit all 1779 NSURL checks pass.
+
 `xml-remove-namespace-in-use` is not one on its own: on master its own
 test still fails one check (an attribute's URI) unless
 `xml-detached-namespaces` is applied first.  With both, and with
@@ -1862,7 +1886,6 @@ without its own change.  The three go together, in that order.
 | `xml-remove-namespace-in-use` | libs-base | test | not sent yet (after `xml-detached-namespaces`) | (none: ORMKit uses it from here) |
 | `xml-set-namespaces-in-use` | libs-base | test | not sent yet (after `xml-remove-namespace-in-use`) | (none: WorkflowKit's BPMN editor uses it from here) |
 | `formatter-keyed-attributes` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
-| `numberformatter-parse-decimal` | libs-base | test | [#944](https://github.com/gnustep/libs-base/pull/944) | (none: ORMKit's apps use it from here) |
 | `keyed-archive-value-classes` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
 | `nsdateformatter-settings` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`) | (none: ORMKit's apps use it from here) |
 | `nsnumberformatter-settings` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`) | (none: ORMKit's apps use it from here) |
@@ -1907,7 +1930,6 @@ without its own change.  The three go together, in that order.
 | `nsopen-windows-path` | libs-gui | test | not sent yet | (none: ORMDesigner on Windows uses it from here) |
 | `document-legacy-forwards` | libs-gui | test | not sent yet | (none: ORMDesigner on Windows uses it from here) |
 | `urlsession-windows-write` | libs-base | test | not sent yet | (none: LogBook's sync on Windows uses it from here) |
-| `bplist-collections-by-identity` | libs-base | test | [#948](https://github.com/gnustep/libs-base/pull/948) | (none: FreeCoreData's SQLite store, as LogBook makes them, uses it from here) |
 | `layoutmanager-should-set-line-fragment-rect` | libs-gui | test | not sent yet | (none: UDCode's diff editor will use it from here) |
 | `textfield-binding-end-editing` | libs-gui | test | not sent yet | (none: XFormsKit's designer uses it from here) |
 | `textview-field-editor-undo` | libs-gui | test | not sent yet | (none: XFormsKit's designer uses it from here) |
@@ -1948,10 +1970,9 @@ without its own change.  The three go together, in that order.
 | `mingw-blocksruntime-name` | libdispatch | none (libdispatch.dll does not load on MinGW; the Windows stack check is the test) | not sent yet | (none: the Windows stack uses it from here) |
 | `windows-listening-socket-read` | libdispatch | none (GCDWebServer's Windows smoke test is the check: it listens but never accepts without it) | not sent yet | (none: the Windows stack uses it from here) |
 | `windows-walltime-timer` | libdispatch | test (`tests/dispatch_timer_wall.c`) | not sent yet | (none: WorkflowKit uses it from here) |
-| `uuid-compare` | libs-base | test | not sent yet | (none: Logbook's server uses it from here) |
+| `uuid-compare` | libs-base | test | [#955](https://github.com/gnustep/libs-base/pull/955) | (none: Logbook's server uses it from here) |
 | `kvo-nested-value-kept` | libs-base | test | not sent yet | (none: Logbook uses it from here) |
 | `tablecolumn-binds-table` | libs-gui | test | not sent yet | (none: Logbook uses it from here) |
-| `thread-exit-after-atexit` | libs-base | test | [#947](https://github.com/gnustep/libs-base/pull/947) | (none: Logbook uses it from here) |
 | `xib-custom-view-identifier` | libs-gui | test | not sent yet | (none: Logbook uses it from here) |
 | `nsbundle-windows-exe` | libs-base | test | not sent yet | (none: FreeCoreData's CDLauncher has a workaround until the stack has it) |
 | `nstask-windows-gui-shown` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
@@ -1965,12 +1986,12 @@ without its own change.  The three go together, in that order.
 | `splitview-adjust-last-subview` | libs-gui | test | not sent yet | (none: FreeCoreData's ModelBuilder uses it from here) |
 | `menu-update-delegate-once` | libs-gui | test | not sent yet | (none: FreeCoreData's ModelBuilder uses it from here) |
 | `predicate-editor-criteria` | libs-gui | test | not sent yet | (none: FreeCoreData's ModelBuilder uses it from here) |
-| `predicate-string-constant-format` | libs-base | test | not sent yet | (none: FreeCoreData's ModelBuilder uses it from here) |
+| `predicate-string-constant-format` | libs-base | test | [#951](https://github.com/gnustep/libs-base/pull/951) | (none: FreeCoreData's ModelBuilder uses it from here) |
 | `popup-button-state-image` | libs-gui | test | not sent yet | (none: every app with a pop-up from a nib uses it from here) |
 | `supplemental-target` | libs-gui | test | not sent yet | (none: UDCode uses it from here) |
 | `popup-menu-items` | libs-gui | test | not sent yet | (none: every app with a bound pop-up from a nib uses it from here) |
 | `attribute-type-declared` | libs-gui | test | not sent yet | (none: Logbook's form host, with FreeCoreData, uses it from here) |
-| `url-path-without-authority` | libs-base | test | not sent yet | (none: UDCode's project systems use it from here) |
+| `url-path-without-authority` | libs-base | test | [#950](https://github.com/gnustep/libs-base/pull/950) | (none: UDCode's project systems use it from here) |
 | `windows-pipe-available-data` | libs-base | test | not sent yet | (none: UDQuakeTools' script debugger on Windows uses it from here) |
 | `open-panel-sheet` | plugins-themes-WinUXTheme | none (`openpanel-sheet.m` is the reproduction) | not sent yet | (none: every Windows app on the stack uses it from here) |
 
