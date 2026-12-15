@@ -1278,14 +1278,14 @@ fails without it and passes with it.  With every patch here the libs-gui
 suite passes 5767.
 
 Added on 2026-11-07 for UDCode's project systems, whose documents are at
-URLs of an extension's scheme (`quarry:/material/textures/foo`, as VS Code's
+URLs of an extension's scheme (`example:/dir/b`, as VS Code's
 virtual file systems' are): `url-path-without-authority` (libs-base).  A URL
 with a scheme and an absolute path but no `//` was taken as opaque: `-path`,
 `-lastPathComponent`, `-pathExtension` and `-pathComponents` were nil,
 `-resourceSpecifier` lost the path's slash, and
 `-URLByAppendingPathComponent:` raised.  On macOS 15 such a URL is
 hierarchical (RFC 3986's path-absolute) and has all of them; built from its
-parts it keeps having no authority (`quarry:/material/b/d`).
+parts it keeps having no authority (`example:/dir/b/d`).
 `NSURL/path-without-authority.m` passes all 23 against Foundation, fails 10
 without the fix (then aborts on the exception) and passes with it.  On
 master with the fix the libs-base suite passes 14253, failing only as master
