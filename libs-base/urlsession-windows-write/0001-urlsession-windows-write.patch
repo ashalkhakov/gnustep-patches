@@ -1,4 +1,4 @@
-From 6ab775bb6de3910c65af1b73103cea350f5caeb4 Mon Sep 17 00:00:00 2001
+From 6824215722b98f828747d8fdcb1dc2db67bf623c Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Sat, 31 Oct 2026 11:44:19 +0500
 Subject: [PATCH] NSURLSession: an upload larger than libcurl's buffer sent
@@ -38,7 +38,7 @@ Patch done with help of AI.
  2 files changed, 135 insertions(+), 13 deletions(-)
 
 diff --git a/Source/NSURLSession.m b/Source/NSURLSession.m
-index e7104da..5a998f6 100644
+index e7104dacf..5a998f619 100644
 --- a/Source/NSURLSession.m
 +++ b/Source/NSURLSession.m
 @@ -43,10 +43,10 @@
@@ -194,7 +194,7 @@ index e7104da..5a998f6 100644
  #endif
  
 diff --git a/Tests/base/NSURLSession/uploadTaskTests.m b/Tests/base/NSURLSession/uploadTaskTests.m
-index ba617a7..11bc768 100644
+index ba617a7d0..11bc76811 100644
 --- a/Tests/base/NSURLSession/uploadTaskTests.m
 +++ b/Tests/base/NSURLSession/uploadTaskTests.m
 @@ -57,11 +57,35 @@ - (NSData *)responseForRequest:(NSURLRequest *)req
