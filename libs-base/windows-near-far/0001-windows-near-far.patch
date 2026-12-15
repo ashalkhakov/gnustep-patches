@@ -1,4 +1,4 @@
-From c4d8ae63a2241d895f361b8001af0dff972b8cde Mon Sep 17 00:00:00 2001
+From 43ce4a672775f8b86bb9d35d72f69f497b7e07c6 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Thu, 29 Oct 2026 20:05:23 +0500
 Subject: [PATCH] GSConfig.h: near and far are a program's names on Windows too
@@ -28,7 +28,7 @@ Patch done with help of AI.
  create mode 100644 Tests/base/GSConfig/nearFar.m
 
 diff --git a/Headers/GNUstepBase/GSConfig.h.in b/Headers/GNUstepBase/GSConfig.h.in
-index dba5272..a5daec8 100644
+index dba527211..a5daec8b0 100644
 --- a/Headers/GNUstepBase/GSConfig.h.in
 +++ b/Headers/GNUstepBase/GSConfig.h.in
 @@ -336,6 +336,19 @@ typedef	struct {
@@ -53,10 +53,10 @@ index dba5272..a5daec8 100644
  /* Used to annotate callback functions with __stdcall on Windows. */
 diff --git a/Tests/base/GSConfig/TestInfo b/Tests/base/GSConfig/TestInfo
 new file mode 100644
-index 0000000..e69de29
+index 000000000..e69de29bb
 diff --git a/Tests/base/GSConfig/nearFar.m b/Tests/base/GSConfig/nearFar.m
 new file mode 100644
-index 0000000..55372c7
+index 000000000..55372c79e
 --- /dev/null
 +++ b/Tests/base/GSConfig/nearFar.m
 @@ -0,0 +1,32 @@
