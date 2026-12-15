@@ -1,0 +1,33 @@
+From 25f312eaa6be57dd3c0d4d7ff1855b99e577b218 Mon Sep 17 00:00:00 2001
+From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
+Date: Tue, 15 Dec 2026 18:46:46 +0500
+Subject: [PATCH] Build XCTest's libraries one after another
+
+libXCTestHost and libXCTestUI link with -L./obj -lXCTest, but with
+make -j gnustep-make builds a makefile's libraries at the same time, so
+they could be linked before libXCTest was: "cannot find -lXCTest" on a
+fresh prefix, or, where an older libXCTest is installed, linked against
+that one, which a host application then loads beside the new one
+("Loading two versions of XCTestCase") and hosted tests never run.
+Building the libraries in order puts libXCTest first, as listed.
+A parallel build race has no test of its own: make -j on a prefix with
+no libXCTest is the check.
+---
+ XCTest/GNUmakefile | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/XCTest/GNUmakefile b/XCTest/GNUmakefile
+index 6f31387..3cb292a 100644
+--- a/XCTest/GNUmakefile
++++ b/XCTest/GNUmakefile
+@@ -1,6 +1,7 @@
+ include $(GNUSTEP_MAKEFILES)/common.make
+ 
+ PACKAGE_NAME = XCTest
++GNUSTEP_MAKE_PARALLEL_BUILDING = no
+ 
+ LIBRARY_NAME = XCTest
+ # libXCTestHost works through LD_PRELOAD, so there is no -host on Windows.
+-- 
+2.50.1 (Apple Git-155)
+

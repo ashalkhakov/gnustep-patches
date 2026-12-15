@@ -1,0 +1,33 @@
+From 58afb7f0032cce50cd77cc777cfd9952687e7d2c Mon Sep 17 00:00:00 2001
+From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
+Date: Tue, 15 Dec 2026 18:10:03 +0500
+Subject: [PATCH] Define _GNU_SOURCE where RTLD_DEFAULT is used
+
+glibc's <dlfcn.h> declares RTLD_DEFAULT only with _GNU_SOURCE, so
+GSXCTestMainThread.m failed to compile on Ubuntu 22.04 with clang 14
+and gnustep-make 2.9 ("use of undeclared identifier 'RTLD_DEFAULT'")
+unless something included earlier happened to define it. XCTMetric.m
+defines it the same way. A compile failure has no test of its own:
+building on that system is the check.
+---
+ XCTest/GSXCTestMainThread.m | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/XCTest/GSXCTestMainThread.m b/XCTest/GSXCTestMainThread.m
+index 458cf11..fe7dae7 100644
+--- a/XCTest/GSXCTestMainThread.m
++++ b/XCTest/GSXCTestMainThread.m
+@@ -25,6 +25,10 @@
+ // window, abortModal, posting a wake event) go through the runtime, on the
+ // main thread, and only when an NSApplication exists.
+ 
++#ifndef _GNU_SOURCE
++#define _GNU_SOURCE
++#endif
++
+ #import <XCTest/GSXCTestMainThread.h>
+ #import <XCTest/XCTestPrivate.h>
+ 
+-- 
+2.50.1 (Apple Git-155)
+

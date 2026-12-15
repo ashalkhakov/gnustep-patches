@@ -45,7 +45,7 @@ jobs:
       LIBRARY_COMBO: ng-gnu-gnu
       RUNTIME_VERSION: gnustep-2.0
       LD_LIBRARY_PATH: /opt/gnustep/lib
-      COMPONENTS: libobjc2 libdispatch tools-make libs-base libs-gui libs-back libs-corebase libs-opal eau tools-xctest freecoredata gsupdater
+      COMPONENTS: libobjc2 libdispatch tools-make libs-base libs-gui libs-back libs-corebase libs-opal eau tools-xctest libs-xcode freecoredata gsupdater
     steps:
       - uses: actions/checkout@v4
 
@@ -170,7 +170,7 @@ jobs:
       RUNTIME_VERSION: gnustep-2.0
       # Eau is built on X11; Windows applications use WinUXTheme, the native
       # look, instead.
-      COMPONENTS: cairo libobjc2 libdispatch tools-make libs-base libs-gui libs-back libs-corebase libs-opal winuxtheme tools-xctest freecoredata gsupdater
+      COMPONENTS: cairo libobjc2 libdispatch tools-make libs-base libs-gui libs-back libs-corebase libs-opal winuxtheme tools-xctest libs-xcode freecoredata gsupdater
     steps:
       # The patches are applied byte for byte: no CRLF.
       - name: Line endings
