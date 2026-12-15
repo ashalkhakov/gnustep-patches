@@ -118,7 +118,7 @@ repository holds a copy of the patch, only this one.
 | `kvo-nested-value-kept` | libs-base | test | not sent yet | (none: Logbook uses it from here) |
 | `tablecolumn-binds-table` | libs-gui | test | not sent yet | (none: Logbook uses it from here) |
 | `xib-custom-view-identifier` | libs-gui | test | not sent yet | (none: Logbook uses it from here) |
-| `nstask-windows-gui-shown` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
+| `nstask-windows-gui-shown` | libs-base | test | [#965](https://github.com/gnustep/libs-base/pull/965) | (none: FreeCoreData uses it from here) |
 | `pdf-lent-image` | cairo | repro (`pdf-pad-win32.c`) | not sent yet (by hand) | (none: the Windows stack builds cairo with it) |
 | `system-font-segoe-ui` | libs-back | test | not sent yet | (none: SimpleNotes uses it from here) |
 | `win32-window-icon` | libs-back | test | not sent yet | (none: every Windows app uses it from here) |

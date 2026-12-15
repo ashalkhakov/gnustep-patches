@@ -1,4 +1,4 @@
-From 81a3740247d7e98e007ef7433aa32d16ecc5a5d8 Mon Sep 17 00:00:00 2001
+From 329e67d04b962f7b68a5eb7867fe5ca68018c425 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Mon, 26 Oct 2026 18:42:32 +0000
 Subject: [PATCH] NSTask: a GUI program started on Windows shows its windows
@@ -14,6 +14,8 @@ subsystem says (read directly: no shell32).
 Tests/base/NSTask/guiShown.m starts a helper that reports its
 STARTUPINFO, built as a console program and as a GUI program: the first
 is started hidden, the second with no show state. Skipped off Windows.
+
+Patch done with help of AI.
 ---
  Source/NSTask.m                         | 50 ++++++++++++++++++++--
  Tests/base/NSTask/Helpers/GNUmakefile   |  9 ++++
@@ -24,10 +26,10 @@ is started hidden, the second with no show state. Skipped off Windows.
  create mode 100644 Tests/base/NSTask/guiShown.m
 
 diff --git a/Source/NSTask.m b/Source/NSTask.m
-index d3466c3..ffd862c 100644
+index e0649d6e8..bd9b6c3cb 100644
 --- a/Source/NSTask.m
 +++ b/Source/NSTask.m
-@@ -1082,6 +1082,46 @@ pty_slave(const char* name)
+@@ -1082,6 +1082,46 @@ - (void) _terminatedChild: (int)status reason: (NSTaskTerminationReason)reason
  @end
  
  #ifdef _WIN32
@@ -74,7 +76,7 @@ index d3466c3..ffd862c 100644
  @implementation NSConcreteWindowsTask
  
  BOOL
-@@ -1418,10 +1458,14 @@ quotedFromString(NSString *aString)
+@@ -1418,10 +1458,14 @@ - (BOOL) launchAndReturnError: (NSError **)error
      }
    hErr = start_info.hStdError;
  
@@ -93,7 +95,7 @@ index d3466c3..ffd862c 100644
    /* Make the handles inheritable only temporarily while launching the
     * child task.  This section must be lock protected so we don't have
 diff --git a/Tests/base/NSTask/Helpers/GNUmakefile b/Tests/base/NSTask/Helpers/GNUmakefile
-index a337954..667ee44 100644
+index a337954a9..667ee44f4 100644
 --- a/Tests/base/NSTask/Helpers/GNUmakefile
 +++ b/Tests/base/NSTask/Helpers/GNUmakefile
 @@ -23,6 +23,15 @@ testenvvar_OBJC_FILES = testenvvar.m
@@ -114,7 +116,7 @@ index a337954..667ee44 100644
  -include GNUmakefile.postamble
 diff --git a/Tests/base/NSTask/Helpers/startupinfo.c b/Tests/base/NSTask/Helpers/startupinfo.c
 new file mode 100644
-index 0000000..1a17a75
+index 000000000..1a17a756b
 --- /dev/null
 +++ b/Tests/base/NSTask/Helpers/startupinfo.c
 @@ -0,0 +1,17 @@
@@ -137,7 +139,7 @@ index 0000000..1a17a75
 +}
 diff --git a/Tests/base/NSTask/guiShown.m b/Tests/base/NSTask/guiShown.m
 new file mode 100644
-index 0000000..3345078
+index 000000000..3345078b9
 --- /dev/null
 +++ b/Tests/base/NSTask/guiShown.m
 @@ -0,0 +1,55 @@
@@ -197,5 +199,5 @@ index 0000000..3345078
 +  return 0;
 +}
 -- 
-2.43.0
+2.50.1 (Apple Git-155)
 
