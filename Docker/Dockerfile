@@ -58,6 +58,7 @@ COPY libs-gui /build-scripts/libs-gui
 COPY libs-opal /build-scripts/libs-opal
 COPY libs-corebase /build-scripts/libs-corebase
 COPY gershwin-eau-theme /build-scripts/gershwin-eau-theme
+COPY Components /build-scripts/Components
 
 # Built unpatched on purpose: a container that already has the fixes cannot
 # show a test failing without them.  Apply what you are testing with
