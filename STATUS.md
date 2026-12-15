@@ -12,7 +12,7 @@ works.
 
 ## Carried
 
-119 fixes.  "Used by" names who needs it; "(none: …)" means no other
+118 fixes.  "Used by" names who needs it; "(none: …)" means no other
 repository holds a copy of the patch, only this one.
 
 | Fix | Project | Test | Pull request | Used by |
@@ -27,7 +27,7 @@ repository holds a copy of the patch, only this one.
 | `windows-stdin-pipe` | libs-base | test | not sent yet | (none: UDCode's debug adapter on Windows uses it from here) |
 | `framework-dll-install-build-dir` | tools-make | none (NOTES.md has the reproduction) | not sent yet | (none: UDCodeKit's Windows install uses it from here) |
 | `collection-copy-is-shallow` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
-| `xml-set-namespaces-in-use` | libs-base | test | not sent yet | (none: WorkflowKit's BPMN editor uses it from here) |
+| `methodsignature-thread-race` | libs-base | test | not sent yet | (none: FreeCloudKit's server asks each signature once before it serves meanwhile) |
 | `formatter-keyed-attributes` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
 | `keyed-archive-value-classes` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
 | `nsdateformatter-settings` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`) | (none: ORMKit's apps use it from here) |
@@ -62,8 +62,8 @@ repository holds a copy of the patch, only this one.
 | `tableview-bound-value-transform` | libs-gui | test | [#981](https://github.com/gnustep/libs-gui/pull/981) | (none: WorkflowKit uses it from here) |
 | `tableview-prototype-identifier` | libs-gui | test | [#1005](https://github.com/gnustep/libs-gui/pull/1005) | (none: UDCalc will use it from here) |
 | `buildtool-xcodebuild-settings` | libs-xcode | test | [#28](https://github.com/gnustep/libs-xcode/pull/28) | (none: UDCode will use it from here) |
-| `main-thread-gnu-source` | tools-xctest (danjboyd's fork) | build | not sent yet | (none: the stack's xctest) |
-| `xctest-libraries-in-order` | tools-xctest (danjboyd's fork) | build | not sent yet | (none: the stack's xctest) |
+| `main-thread-gnu-source` | tools-xctest (danjboyd's fork) | build | [#84](https://github.com/danjboyd/tools-xctest/pull/84) | (none: the stack's xctest) |
+| `xctest-libraries-in-order` | tools-xctest (danjboyd's fork) | build | [#85](https://github.com/danjboyd/tools-xctest/pull/85) | (none: the stack's xctest) |
 | `scrollview-autohide-reentrancy` | libs-gui | test | not sent yet | (none: UDCalc will use it from here; Gershwin needs its own copy, see NOTES.md) |
 | `layoutmanager-sanity-checks` | libs-gui | test | not sent yet | (none: UDCodeKit uses it from here) |
 | `layoutmanager-layout-to-point` | libs-gui | test | not sent yet | (none: UDCodeKit uses it from here) |
@@ -119,8 +119,7 @@ repository holds a copy of the patch, only this one.
 | `kvo-nested-value-kept` | libs-base | test | not sent yet | (none: Logbook uses it from here) |
 | `tablecolumn-binds-table` | libs-gui | test | not sent yet | (none: Logbook uses it from here) |
 | `xib-custom-view-identifier` | libs-gui | test | not sent yet | (none: Logbook uses it from here) |
-| `nsbundle-windows-exe` | libs-base | test | not sent yet | (none: FreeCoreData's CDLauncher has a workaround until the stack has it) |
-| `nstask-windows-gui-shown` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
+| `nstask-windows-gui-shown` | libs-base | test | [#965](https://github.com/gnustep/libs-base/pull/965) | (none: FreeCoreData uses it from here) |
 | `pdf-lent-image` | cairo | repro (`pdf-pad-win32.c`) | not sent yet (by hand) | (none: the Windows stack builds cairo with it) |
 | `system-font-segoe-ui` | libs-back | test | not sent yet | (none: SimpleNotes uses it from here) |
 | `win32-window-icon` | libs-back | test | not sent yet | (none: every Windows app uses it from here) |
@@ -194,6 +193,7 @@ repository holds a copy of the patch, only this one.
 | --- | --- | --- | --- |
 | `stack-block-retain` | libobjc2 | [#427](https://github.com/gnustep/libobjc2/pull/427) | closed (no LLM-written code); fixed upstream independently, fd475057c |
 | `addnamespace-duplicate-prefix-leak` | libs-base | [#838](https://github.com/gnustep/libs-base/pull/838) | merged as 85d1ada78 (2026-10-10) |
+| `nsbundle-windows-exe` | libs-base | [#964](https://github.com/gnustep/libs-base/pull/964) | merged as 4b3bda71d (2026-12-15) |
 | `bplist-collections-by-identity` | libs-base | [#948](https://github.com/gnustep/libs-base/pull/948) | merged as d9af1bf45 (2026-12-14) |
 | `bundle-load-and-return-error` | libs-base | [#811](https://github.com/gnustep/libs-base/pull/811) | merged as 4458f4925 (2026-10-09) |
 | `compound-predicate-empty-format` | libs-base | [#928](https://github.com/gnustep/libs-base/pull/928) | merged as 0b7bde689 (2026-12-11) |
@@ -248,6 +248,7 @@ repository holds a copy of the patch, only this one.
 | `xml-attributes-dictionary-strings` | libs-base | [#925](https://github.com/gnustep/libs-base/pull/925) | merged as 2eb17fa87 (2026-12-09) |
 | `xml-detached-namespaces` | libs-base | [#959](https://github.com/gnustep/libs-base/pull/959) | merged as 408051a3d (2026-12-15) |
 | `xml-remove-namespace-in-use` | libs-base | [#959](https://github.com/gnustep/libs-base/pull/959) | merged as 408051a3d (2026-12-15), with `xml-detached-namespaces` |
+| `xml-set-namespaces-in-use` | libs-base | [#963](https://github.com/gnustep/libs-base/pull/963) | merged as 0ba358752 (2026-12-15) |
 | `xml-sibling-namespaces` | libs-base | [#927](https://github.com/gnustep/libs-base/pull/927) | merged as 7ff1eebf9 (2026-12-11) |
 | `xmlns-attribute` | libs-base | [#835](https://github.com/gnustep/libs-base/pull/835) | merged as 0d5151b0a (2026-10-10) |
 | `action-sender-lifetime` | libs-gui | [#976](https://github.com/gnustep/libs-gui/pull/976) | withdrawn (2026-10-10): XFormsKit keeps retired controls alive until the event ends |
