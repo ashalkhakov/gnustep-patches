@@ -1872,6 +1872,26 @@ only because e0c9d800f ("Fixes to avoid warnings") moved the
 `NSURL (GSPrivate)` category below, with the change in it.  Nothing
 carried a copy.
 
+`xml-detached-namespaces` was sent next as
+[#959](https://github.com/gnustep/libs-base/pull/959), rebased onto master d3befcf9c and
+proven again on it: `NSXMLNode/copyInsert.m` crashes without the change
+and `NSXMLNode/detachedNamespaces.m` fails 3 of its 6 checks; with it
+NSXMLNode passes 282, NSXMLElement 165 and NSXMLDocument 45.
+`xml-remove-namespace-in-use` and `xml-set-namespaces-in-use` wait for it
+to be merged, as each needs the one before.
+
+`windows-precise-time` followed an hour later as
+[#960](https://github.com/gnustep/libs-base/pull/960) and `windows-near-far` an hour after
+that as [#961](https://github.com/gnustep/libs-base/pull/961), both proven again on master
+d3befcf9c on Windows, MSYS2 CLANG64: `NSDate/precision.m` measures a
+smallest step of 0.000999928 seconds without the first change (failing)
+and passes with it; `GSConfig/nearFar.m` does not compile without the
+second and passes with it.  #960 was merged unchanged the same morning
+(1469b2c39) and `windows-precise-time` has left; it reverse-applies to
+that master.  Nothing carried a copy.
+
+
+
 `xml-remove-namespace-in-use` is not one on its own: on master its own
 test still fails one check (an attribute's URI) unless
 `xml-detached-namespaces` is applied first.  With both, and with
@@ -1889,11 +1909,10 @@ without its own change.  The three go together, in that order.
 | `predicate-string-ordering` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
 | `arc4random-glibc` | libs-base | test | not sent yet | (none: every app built on the stack uses it from here, on glibc before 2.36 and on Windows; HomeRow's and UDCalc's shims are gone) |
 | `windows-stdin-pipe` | libs-base | test | not sent yet | (none: UDCode's debug adapter on Windows uses it from here) |
-| `windows-precise-time` | libs-base | test | not sent yet | (none: UDCodeKit's timing tests use it from here) |
-| `windows-near-far` | libs-base | test | not sent yet | (none: ORMKit on Windows uses it from here) |
+| `windows-near-far` | libs-base | test | [#961](https://github.com/gnustep/libs-base/pull/961) | (none: ORMKit on Windows uses it from here) |
 | `framework-dll-install-build-dir` | tools-make | none (NOTES.md has the reproduction) | not sent yet | (none: UDCodeKit's Windows install uses it from here) |
 | `collection-copy-is-shallow` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
-| `xml-detached-namespaces` | libs-base | test | not sent yet | (none: ORMKit uses it from here) |
+| `xml-detached-namespaces` | libs-base | test | [#959](https://github.com/gnustep/libs-base/pull/959) | (none: ORMKit uses it from here) |
 | `xml-remove-namespace-in-use` | libs-base | test | not sent yet (after `xml-detached-namespaces`) | (none: ORMKit uses it from here) |
 | `xml-set-namespaces-in-use` | libs-base | test | not sent yet (after `xml-remove-namespace-in-use`) | (none: WorkflowKit's BPMN editor uses it from here) |
 | `formatter-keyed-attributes` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |

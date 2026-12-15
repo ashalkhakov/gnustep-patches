@@ -1,4 +1,4 @@
-From 711470b87a4f53ecbd29da26b68c15e4b7c02abe Mon Sep 17 00:00:00 2001
+From 75836d3ac6f93b8c2ca2dcce1261b0c760af09de Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Fri, 16 Oct 2026 10:43:12 +0000
 Subject: [PATCH] NSXMLNode: copies and detached trees resolve their namespaces
@@ -35,7 +35,7 @@ The tests check a copy of a parsed element's children moved into the
 document, an element put into a detached one and put back, a detached
 element's prefixed attribute, and what a copy declares.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Patch done with help of AI.
 ---
  Source/NSXMLElement.m                     |  15 ++-
  Source/NSXMLNode.m                        | 126 ++++++++++++++++++++++
@@ -46,10 +46,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  create mode 100644 Tests/base/NSXMLNode/detachedNamespaces.m
 
 diff --git a/Source/NSXMLElement.m b/Source/NSXMLElement.m
-index 3498592..8f57e2b 100644
+index 7c51fac67..4f24cadb7 100644
 --- a/Source/NSXMLElement.m
 +++ b/Source/NSXMLElement.m
-@@ -516,14 +516,25 @@ searchPlaceholderNs(xmlNodePtr node, const xmlChar *prefix)
+@@ -518,14 +518,25 @@ - (NSXMLNode*) attributeForName: (NSString*)name
    if ((nil != prefix) && [prefix length] > 0)
      {
        NSXMLNode *ns = [self namespaceForPrefix: prefix];
@@ -78,10 +78,10 @@ index 3498592..8f57e2b 100644
  
    {
 diff --git a/Source/NSXMLNode.m b/Source/NSXMLNode.m
-index de95ac3..9c15451 100644
+index d53f24c50..c380c9337 100644
 --- a/Source/NSXMLNode.m
 +++ b/Source/NSXMLNode.m
-@@ -272,6 +272,70 @@ ensure_oldNs(xmlNodePtr node)
+@@ -272,6 +272,70 @@
    return newDoc;
  }
  
@@ -152,7 +152,7 @@ index de95ac3..9c15451 100644
  #if LIBXML_VERSION >= 20620 && LIBXML_VERSION < 21200
  static BOOL
  ns_in_scope(xmlNodePtr node, xmlNsPtr ns)
-@@ -954,6 +1018,18 @@ isEqualTree(xmlNodePtr nodeA, xmlNodePtr nodeB)
+@@ -954,6 +1018,18 @@ - (void) _insertChild: (NSXMLNode*)child atIndex: (NSUInteger)index
                        resolved = YES;
                      }
                  }
@@ -171,7 +171,7 @@ index de95ac3..9c15451 100644
                /*
                else if (ns->prefix == NULL)
                  {
-@@ -1640,6 +1716,55 @@ execute_xpath(xmlNodePtr node, NSString *xpath_exp, NSDictionary *constants,
+@@ -1640,6 +1716,55 @@ - (id) copyWithZone: (NSZone*)zone
    clearPrivatePointers(newNode);
  
    c = [c _initWithNode: newNode kind: internal->kind];
@@ -227,7 +227,7 @@ index de95ac3..9c15451 100644
  
    GSIVar(c, options) = internal->options;
    if (nil != internal->objectValue)
-@@ -1778,6 +1903,7 @@ execute_xpath(xmlNodePtr node, NSString *xpath_exp, NSDictionary *constants,
+@@ -1778,6 +1903,7 @@ - (void) detach
  	       */
                xmlUnlinkNode(theNode);
                setTreeDoc(theNode, internal->detached);
@@ -237,7 +237,7 @@ index de95ac3..9c15451 100644
              {
 diff --git a/Tests/base/NSXMLNode/copyInsert.m b/Tests/base/NSXMLNode/copyInsert.m
 new file mode 100644
-index 0000000..6fa433e
+index 000000000..6fa433e78
 --- /dev/null
 +++ b/Tests/base/NSXMLNode/copyInsert.m
 @@ -0,0 +1,37 @@
@@ -280,7 +280,7 @@ index 0000000..6fa433e
 +}
 diff --git a/Tests/base/NSXMLNode/detachedNamespaces.m b/Tests/base/NSXMLNode/detachedNamespaces.m
 new file mode 100644
-index 0000000..e954a6a
+index 000000000..e954a6add
 --- /dev/null
 +++ b/Tests/base/NSXMLNode/detachedNamespaces.m
 @@ -0,0 +1,47 @@
@@ -332,5 +332,5 @@ index 0000000..e954a6a
 +  return 0;
 +}
 -- 
-2.43.0
+2.50.1 (Apple Git-155)
 
