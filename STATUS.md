@@ -1890,6 +1890,21 @@ second and passes with it.  #960 was merged unchanged the same morning
 (1469b2c39) and `windows-precise-time` has left; it reverse-applies to
 that master.  Nothing carried a copy.
 
+`windows-pipe-available-data` was sent an hour after #961, as
+[#962](https://github.com/gnustep/libs-base/pull/962), proven again on master d3befcf9c on
+Windows, MSYS2 CLANG64: `NSFileHandle/pipeAvailableData.m` fails all 3
+checks without the change and passes with it.
+#959 crashed on libs-base's two GCC builds (Ubuntu 24.04, libxml2 2.9.14,
+and the GCC 4.9.4 image, libxml2 2.9.1), in the existing
+`NSXMLNode/test_nsxml_namespace.m`: the test removes the namespace its
+child element is bound to, which -removeNamespaceForPrefix: freed, and
+-detach, run as the element is deallocated, now read the child's
+namespace (`keep_outside_ns()`).  The Clang builds ran it without a
+valgrind error.  The freeing is what `xml-remove-namespace-in-use` fixes,
+so it went into #959 as its second commit; with both, NSXMLNode,
+NSXMLElement and NSXMLDocument pass 498 in both GCC builds, with no
+valgrind error.
+
 
 
 `xml-remove-namespace-in-use` is not one on its own: on master its own
@@ -1913,7 +1928,7 @@ without its own change.  The three go together, in that order.
 | `framework-dll-install-build-dir` | tools-make | none (NOTES.md has the reproduction) | not sent yet | (none: UDCodeKit's Windows install uses it from here) |
 | `collection-copy-is-shallow` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
 | `xml-detached-namespaces` | libs-base | test | [#959](https://github.com/gnustep/libs-base/pull/959) | (none: ORMKit uses it from here) |
-| `xml-remove-namespace-in-use` | libs-base | test | not sent yet (after `xml-detached-namespaces`) | (none: ORMKit uses it from here) |
+| `xml-remove-namespace-in-use` | libs-base | test | [#959](https://github.com/gnustep/libs-base/pull/959) (its second commit) | (none: ORMKit uses it from here) |
 | `xml-set-namespaces-in-use` | libs-base | test | not sent yet (after `xml-remove-namespace-in-use`) | (none: WorkflowKit's BPMN editor uses it from here) |
 | `formatter-keyed-attributes` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
 | `keyed-archive-value-classes` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
@@ -2019,7 +2034,7 @@ without its own change.  The three go together, in that order.
 | `supplemental-target` | libs-gui | test | not sent yet | (none: UDCode uses it from here) |
 | `popup-menu-items` | libs-gui | test | not sent yet | (none: every app with a bound pop-up from a nib uses it from here) |
 | `attribute-type-declared` | libs-gui | test | not sent yet | (none: Logbook's form host, with FreeCoreData, uses it from here) |
-| `windows-pipe-available-data` | libs-base | test | not sent yet | (none: UDQuakeTools' script debugger on Windows uses it from here) |
+| `windows-pipe-available-data` | libs-base | test | [#962](https://github.com/gnustep/libs-base/pull/962) | (none: UDQuakeTools' script debugger on Windows uses it from here) |
 | `open-panel-sheet` | plugins-themes-WinUXTheme | none (`openpanel-sheet.m` is the reproduction) | not sent yet | (none: every Windows app on the stack uses it from here) |
 
 Re-run that check before sending anything: `Scripts/apply-patches.sh` on a

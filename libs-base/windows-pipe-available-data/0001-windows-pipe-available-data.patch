@@ -1,4 +1,4 @@
-From 48cd177330ad2cc37043d6b1c6158d296e333390 Mon Sep 17 00:00:00 2001
+From 34e8fd3b2dfa503b3de328f7bb129293697ef57a Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Sun, 8 Nov 2026 19:46:48 +0500
 Subject: [PATCH] win32: -availableData waits for a pipe that is empty for now
@@ -30,10 +30,10 @@ Patch done with help of AI.
  create mode 100644 Tests/base/NSFileHandle/pipeAvailableData.m
 
 diff --git a/Source/win32/GSFileHandle.m b/Source/win32/GSFileHandle.m
-index 08c914eba..1f224a76b 100644
+index e252bdd51..9483a9913 100644
 --- a/Source/win32/GSFileHandle.m
 +++ b/Source/win32/GSFileHandle.m
-@@ -1404,7 +1404,8 @@ - (NSData*) availableData
+@@ -1427,7 +1427,8 @@ - (NSData*) availableData
        if (len <= 0)
  	{
            if (WSAGetLastError()== WSAEINTR
