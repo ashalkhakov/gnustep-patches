@@ -1861,6 +1861,17 @@ one; both are fixed in #950 now, with
 on macOS 15.8).  On master f9cb3e546 it fails 13 checks, 7 with the
 version first sent; with the revised commit all 1779 NSURL checks pass.
 
+`predicate-string-constant-format`
+([#951](https://github.com/gnustep/libs-base/pull/951), 05cc648a9), `uuid-compare`
+([#955](https://github.com/gnustep/libs-base/pull/955), c7e917bb2) and
+`url-path-without-authority`
+([#950](https://github.com/gnustep/libs-base/pull/950), d6f982ad6) were merged unchanged on
+2026-12-15 and have left; the first two reverse-apply to master d3befcf9c.
+The third's tests reverse-apply there too; its NSURL.m change does not
+only because e0c9d800f ("Fixes to avoid warnings") moved the
+`NSURL (GSPrivate)` category below, with the change in it.  Nothing
+carried a copy.
+
 `xml-remove-namespace-in-use` is not one on its own: on master its own
 test still fails one check (an attribute's URI) unless
 `xml-detached-namespaces` is applied first.  With both, and with
@@ -1970,7 +1981,6 @@ without its own change.  The three go together, in that order.
 | `mingw-blocksruntime-name` | libdispatch | none (libdispatch.dll does not load on MinGW; the Windows stack check is the test) | not sent yet | (none: the Windows stack uses it from here) |
 | `windows-listening-socket-read` | libdispatch | none (GCDWebServer's Windows smoke test is the check: it listens but never accepts without it) | not sent yet | (none: the Windows stack uses it from here) |
 | `windows-walltime-timer` | libdispatch | test (`tests/dispatch_timer_wall.c`) | not sent yet | (none: WorkflowKit uses it from here) |
-| `uuid-compare` | libs-base | test | [#955](https://github.com/gnustep/libs-base/pull/955) | (none: Logbook's server uses it from here) |
 | `kvo-nested-value-kept` | libs-base | test | not sent yet | (none: Logbook uses it from here) |
 | `tablecolumn-binds-table` | libs-gui | test | not sent yet | (none: Logbook uses it from here) |
 | `xib-custom-view-identifier` | libs-gui | test | not sent yet | (none: Logbook uses it from here) |
@@ -1986,12 +1996,10 @@ without its own change.  The three go together, in that order.
 | `splitview-adjust-last-subview` | libs-gui | test | not sent yet | (none: FreeCoreData's ModelBuilder uses it from here) |
 | `menu-update-delegate-once` | libs-gui | test | not sent yet | (none: FreeCoreData's ModelBuilder uses it from here) |
 | `predicate-editor-criteria` | libs-gui | test | not sent yet | (none: FreeCoreData's ModelBuilder uses it from here) |
-| `predicate-string-constant-format` | libs-base | test | [#951](https://github.com/gnustep/libs-base/pull/951) | (none: FreeCoreData's ModelBuilder uses it from here) |
 | `popup-button-state-image` | libs-gui | test | not sent yet | (none: every app with a pop-up from a nib uses it from here) |
 | `supplemental-target` | libs-gui | test | not sent yet | (none: UDCode uses it from here) |
 | `popup-menu-items` | libs-gui | test | not sent yet | (none: every app with a bound pop-up from a nib uses it from here) |
 | `attribute-type-declared` | libs-gui | test | not sent yet | (none: Logbook's form host, with FreeCoreData, uses it from here) |
-| `url-path-without-authority` | libs-base | test | [#950](https://github.com/gnustep/libs-base/pull/950) | (none: UDCode's project systems use it from here) |
 | `windows-pipe-available-data` | libs-base | test | not sent yet | (none: UDQuakeTools' script debugger on Windows uses it from here) |
 | `open-panel-sheet` | plugins-themes-WinUXTheme | none (`openpanel-sheet.m` is the reproduction) | not sent yet | (none: every Windows app on the stack uses it from here) |
 
