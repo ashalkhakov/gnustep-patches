@@ -12,7 +12,7 @@ works.
 
 ## Carried
 
-117 fixes.  "Used by" names who needs it; "(none: …)" means no other
+118 fixes.  "Used by" names who needs it; "(none: …)" means no other
 repository holds a copy of the patch, only this one.
 
 | Fix | Project | Test | Pull request | Used by |
@@ -27,6 +27,7 @@ repository holds a copy of the patch, only this one.
 | `windows-stdin-pipe` | libs-base | test | not sent yet | (none: UDCode's debug adapter on Windows uses it from here) |
 | `framework-dll-install-build-dir` | tools-make | none (NOTES.md has the reproduction) | not sent yet | (none: UDCodeKit's Windows install uses it from here) |
 | `collection-copy-is-shallow` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
+| `methodsignature-thread-race` | libs-base | test | not sent yet | (none: FreeCloudKit's server asks each signature once before it serves meanwhile) |
 | `formatter-keyed-attributes` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
 | `keyed-archive-value-classes` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
 | `nsdateformatter-settings` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`) | (none: ORMKit's apps use it from here) |
