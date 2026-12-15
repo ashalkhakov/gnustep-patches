@@ -1,4 +1,4 @@
-From b6493195bd6f953a92d51af8c6d89eccf96caf67 Mon Sep 17 00:00:00 2001
+From a947937b5dd9c905a5344351288a1827c8afb8e3 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Fri, 16 Oct 2026 16:48:57 +0000
 Subject: [PATCH] NSXMLElement: removing a namespace declaration in use leaves
@@ -23,6 +23,8 @@ The test frees the declaration and then adds others, so that the
 allocator hands its memory to them: without the fix the element, its
 child and its attribute report another namespace, and the element
 another prefix.
+
+Patch done with help of AI.
 ---
  Source/NSXMLElement.m                         | 56 +++++++++++++++++--
  .../base/NSXMLElement/removeNamespaceInUse.m  | 43 ++++++++++++++
@@ -30,10 +32,10 @@ another prefix.
  create mode 100644 Tests/base/NSXMLElement/removeNamespaceInUse.m
 
 diff --git a/Source/NSXMLElement.m b/Source/NSXMLElement.m
-index 8f57e2b..3e821a0 100644
+index 4f24cadb7..744ddd4a5 100644
 --- a/Source/NSXMLElement.m
 +++ b/Source/NSXMLElement.m
-@@ -635,6 +635,57 @@ searchPlaceholderNs(xmlNodePtr node, const xmlChar *prefix)
+@@ -637,6 +637,57 @@ - (void) addNamespace: (NSXMLNode*)aNamespace
    cleanup_namespaces(theNode, ns);
  }
  
@@ -91,7 +93,7 @@ index 8f57e2b..3e821a0 100644
  - (void) removeNamespaceForPrefix: (NSString*)name
  {
    xmlNodePtr theNode = internal->node.node;
-@@ -659,10 +710,7 @@ searchPlaceholderNs(xmlNodePtr node, const xmlChar *prefix)
+@@ -661,10 +712,7 @@ - (void) removeNamespaceForPrefix: (NSString*)name
                    last->next = cur->next;
                  }
                cur->next = NULL;
@@ -105,7 +107,7 @@ index 8f57e2b..3e821a0 100644
              }
 diff --git a/Tests/base/NSXMLElement/removeNamespaceInUse.m b/Tests/base/NSXMLElement/removeNamespaceInUse.m
 new file mode 100644
-index 0000000..7b3f3d2
+index 000000000..7b3f3d29f
 --- /dev/null
 +++ b/Tests/base/NSXMLElement/removeNamespaceInUse.m
 @@ -0,0 +1,43 @@
@@ -153,5 +155,5 @@ index 0000000..7b3f3d2
 +  return 0;
 +}
 -- 
-2.43.0
+2.50.1 (Apple Git-155)
 
