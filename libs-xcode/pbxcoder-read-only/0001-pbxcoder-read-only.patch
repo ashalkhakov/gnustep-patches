@@ -1,0 +1,161 @@
+From ec8c7f82a78b02a80e1e151da118ef8a9927f6d3 Mon Sep 17 00:00:00 2001
+From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
+Date: Wed, 16 Dec 2026 10:20:59 +0500
+Subject: [PATCH] PBXCoder can read a project without changing the process
+
+-initWithContentsOfFile: stores the project's objects in the shared build
+context and sets PROJECT_DIR, PROJECT_ROOT and SRCROOT to "./" in the
+process environment.  A program that only reads a project, such as an
+editor showing its groups, then hands those variables to every process
+it starts, and a second project replaces the first one's objects.
+
+-initForReadingContentsOfFile: and -initForReadingProjectFile: read and
+unarchive the same way and change neither; -initWithContentsOfFile: now
+calls the former and then does what a build needs, as before.
+
+testProjectReadingLeavesProcessAlone reads libs-xcode.xcodeproj that way
+and checks the main group's children, the three variables and the shared
+context's objects; with -initWithProjectFile: its four checks fail.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ Tests/main.m     | 35 +++++++++++++++++++++++++++++++++++
+ XCode/PBXCoder.h | 20 ++++++++++++++++++--
+ XCode/PBXCoder.m | 16 +++++++++++++++-
+ 3 files changed, 68 insertions(+), 3 deletions(-)
+
+diff --git a/Tests/main.m b/Tests/main.m
+index 494d1e7..c8aedd6 100644
+--- a/Tests/main.m
++++ b/Tests/main.m
+@@ -8,6 +8,7 @@
+ #import <XCode/PBXCoder.h>
+ #import <XCode/PBXContainer.h>
+ #import <XCode/PBXProject.h>
++#import <XCode/PBXGroup.h>
+ #import <XCode/PBXProject+Testing.h>
+ #import <XCode/PBXFileReference.h>
+ 
+@@ -542,6 +543,39 @@ - (NSDictionary *) parseArguments
+     }
+ }
+ 
++static void
++testProjectReadingLeavesProcessAlone (void)
++{
++  GSXCBuildContext *context = [GSXCBuildContext sharedBuildContext];
++  NSDictionary *objects = [NSDictionary dictionary];
++  const char *names[] = { "PROJECT_DIR", "PROJECT_ROOT", "SRCROOT" };
++  NSUInteger i;
++
++  for (i = 0; i < 3; i++)
++    {
++      setenv (names[i], "unchanged", 1);
++    }
++  [context contextDictionaryForName: @"reading"];
++  [context setObject: objects forKey: @"objects"];
++
++  PBXCoder *coder = AUTORELEASE ([[PBXCoder alloc]
++      initForReadingProjectFile: @"../libs-xcode.xcodeproj"]);
++  PBXContainer *container = [coder unarchive];
++  PBXProject *project = [container rootObject];
++
++  testAssert ([[[project mainGroup] children] count] > 0,
++              @"a project read only has its main group's children");
++  for (i = 0; i < 3; i++)
++    {
++      testAssert (strcmp (getenv (names[i]), "unchanged") == 0,
++                  [NSString stringWithFormat:
++                      @"reading a project leaves %s as it was", names[i]]);
++    }
++  testAssert ([context objectForKey: @"objects"] == objects,
++              @"reading a project leaves the shared build context's objects");
++  [context popCurrentContext];
++}
++
+ @interface FlagsReference : PBXFileReference
+ @end
+ @implementation FlagsReference
+@@ -743,6 +777,7 @@ - (BOOL) build
+ 
+   testBuildtoolArgumentParsing ();
+   testProjectUnarchive ();
++  testProjectReadingLeavesProcessAlone ();
+   testFrameworkFileTypes ();
+   testInterfaceFileTypes ();
+   testBuildSettingInheritance ();
+diff --git a/XCode/PBXCoder.h b/XCode/PBXCoder.h
+index 9cb01d1..2034a76 100644
+--- a/XCode/PBXCoder.h
++++ b/XCode/PBXCoder.h
+@@ -48,15 +48,31 @@
+ + (id) unarchiveWithProjectFile: (NSString *)name;
+ 
+ /**
+- * Initializes the coder with the given project file.
++ * Initializes the coder with the given project file, for building it:
++ * the shared build context holds its objects and PROJECT_DIR,
++ * PROJECT_ROOT and SRCROOT are set in the process environment.
+  */
+ - (id) initWithProjectFile: (NSString *)name;
+ 
+ /**
+- * Initializes the coder with the contents of the given file.
++ * Initializes the coder with the contents of the given file, for
++ * building it, as -initWithProjectFile: does.
+  */
+ - (id) initWithContentsOfFile: (NSString *)name;
+ 
++/**
++ * Initializes the coder with the given project file, for reading it
++ * only: neither the shared build context nor the process environment
++ * changes.
++ */
++- (id) initForReadingProjectFile: (NSString *)name;
++
++/**
++ * Initializes the coder with the contents of the given file, for
++ * reading it only, as -initForReadingProjectFile: does.
++ */
++- (id) initForReadingContentsOfFile: (NSString *)name;
++
+ /**
+  * Unarchives the project.
+  */
+diff --git a/XCode/PBXCoder.m b/XCode/PBXCoder.m
+index 1b211d8..a2ee39d 100644
+--- a/XCode/PBXCoder.m
++++ b/XCode/PBXCoder.m
+@@ -54,7 +54,7 @@ + (id) unarchiveWithProjectFile: (NSString *)name
+   return AUTORELEASE ([[self alloc] initWithProjectFile: name]);
+ }
+ 
+-- (id) initWithContentsOfFile: (NSString *)name
++- (id) initForReadingContentsOfFile: (NSString *)name
+ {
+   if ((self = [super init]) != nil)
+     {
+@@ -68,6 +68,20 @@ - (id) initWithContentsOfFile: (NSString *)name
+       ASSIGN (_objects, [_dictionary objectForKey: @"objects"]);
+ 
+       _parents = [[NSMutableDictionary alloc] initWithCapacity: 10];
++    }
++  return self;
++}
++
++- (id) initForReadingProjectFile: (NSString *)name
++{
++  NSString *newName = [name stringByAppendingPathComponent: @"project.pbxproj"];
++  return [self initForReadingContentsOfFile: newName];
++}
++
++- (id) initWithContentsOfFile: (NSString *)name
++{
++  if ((self = [self initForReadingContentsOfFile: name]) != nil)
++    {
+       [[GSXCBuildContext sharedBuildContext] setObject: _objects
+                                                 forKey: @"objects"];
+ 
+-- 
+2.50.1 (Apple Git-155)
+
