@@ -12,7 +12,7 @@ works.
 
 ## Carried
 
-119 fixes.  "Used by" names who needs it; "(none: …)" means no other
+116 fixes.  "Used by" names who needs it; "(none: …)" means no other
 repository holds a copy of the patch, only this one.
 
 | Fix | Project | Test | Pull request | Used by |
@@ -24,7 +24,6 @@ repository holds a copy of the patch, only this one.
 | `subquery-of-nil` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
 | `predicate-string-ordering` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
 | `arc4random-glibc` | libs-base | test | not sent yet | (none: every app built on the stack uses it from here, on glibc before 2.36 and on Windows; HomeRow's and UDCalc's shims are gone) |
-| `windows-stdin-pipe` | libs-base | test | [#966](https://github.com/gnustep/libs-base/pull/966) | (none: UDCode's debug adapter on Windows uses it from here) |
 | `framework-dll-install-build-dir` | tools-make | none (NOTES.md has the reproduction) | not sent yet | (none: UDCodeKit's Windows install uses it from here) |
 | `collection-copy-is-shallow` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
 | `methodsignature-thread-race` | libs-base | test | not sent yet | (none: FreeCloudKit's server asks each signature once before it serves meanwhile) |
@@ -76,7 +75,6 @@ repository holds a copy of the patch, only this one.
 | `window-close-keeps-controller` | libs-gui | test | not sent yet | (none: UDQuakeTools' Quarry uses it from here) |
 | `nsopen-windows-path` | libs-gui | test | not sent yet | (none: ORMDesigner on Windows uses it from here) |
 | `document-legacy-forwards` | libs-gui | test | not sent yet | (none: ORMDesigner on Windows uses it from here) |
-| `urlsession-windows-write` | libs-base | test | [#967](https://github.com/gnustep/libs-base/pull/967) | (none: LogBook's sync on Windows uses it from here) |
 | `layoutmanager-should-set-line-fragment-rect` | libs-gui | test | not sent yet | (none: UDCode's diff editor will use it from here) |
 | `textfield-binding-end-editing` | libs-gui | test | not sent yet | (none: XFormsKit's designer uses it from here) |
 | `textview-field-editor-undo` | libs-gui | test | not sent yet | (none: XFormsKit's designer uses it from here) |
@@ -120,7 +118,6 @@ repository holds a copy of the patch, only this one.
 | `kvo-nested-value-kept` | libs-base | test | not sent yet | (none: Logbook uses it from here) |
 | `tablecolumn-binds-table` | libs-gui | test | not sent yet | (none: Logbook uses it from here) |
 | `xib-custom-view-identifier` | libs-gui | test | not sent yet | (none: Logbook uses it from here) |
-| `nstask-windows-gui-shown` | libs-base | test | [#965](https://github.com/gnustep/libs-base/pull/965) | (none: FreeCoreData uses it from here) |
 | `pdf-lent-image` | cairo | repro (`pdf-pad-win32.c`) | not sent yet (by hand) | (none: the Windows stack builds cairo with it) |
 | `system-font-segoe-ui` | libs-back | test | not sent yet | (none: SimpleNotes uses it from here) |
 | `win32-window-icon` | libs-back | test | not sent yet | (none: every Windows app uses it from here) |
@@ -211,6 +208,7 @@ repository holds a copy of the patch, only this one.
 | `notificationqueue-unregister` | libs-base | not sent | fixed upstream independently, 649b3efbd ([#933](https://github.com/gnustep/libs-base/pull/933)) |
 | `nsbundle-library-major-version` | libs-base | [#945](https://github.com/gnustep/libs-base/pull/945) | closed; rfm rewrote it with our test, d820bd397 (2026-12-14) |
 | `nsdate-small-date-tag` | libs-base | [#937](https://github.com/gnustep/libs-base/pull/937) | closed; rfm made the same change, d680f0b73 (2026-12-12) |
+| `nstask-windows-gui-shown` | libs-base | [#965](https://github.com/gnustep/libs-base/pull/965) | merged as c2c2abdf5 (2026-12-16) |
 | `nsxml-default-namespace-descendants` | libs-base | [#819](https://github.com/gnustep/libs-base/pull/819) | merged as bd71b3b28 (2026-10-10) |
 | `nsxml-default-namespace` | libs-base | [#820](https://github.com/gnustep/libs-base/pull/820) | merged as fda167ad9 (2026-10-09) |
 | `nsxml-placeholder-attributes` | libs-base | [#839](https://github.com/gnustep/libs-base/pull/839) | merged as d7cdfb0b0 (2026-10-11) |
@@ -241,11 +239,13 @@ repository holds a copy of the patch, only this one.
 | `urlprotocol-relative-redirect` | libs-base | [#834](https://github.com/gnustep/libs-base/pull/834) | merged as fd35e3a1d (2026-10-09) |
 | `urlsession-lowercase-location` | libs-base | [#935](https://github.com/gnustep/libs-base/pull/935) | merged as e598bc6dc (2026-12-11) |
 | `urlsession-task-state-signed` | libs-base | [#924](https://github.com/gnustep/libs-base/pull/924) | closed; rfm made the same change, 2e2c50165 (2026-12-09) |
+| `urlsession-windows-write` | libs-base | [#967](https://github.com/gnustep/libs-base/pull/967) | merged as 98409964e (2026-12-16) |
 | `uuid-compare` | libs-base | [#955](https://github.com/gnustep/libs-base/pull/955) | merged as c7e917bb2 (2026-12-15) |
 | `uuid-secure-coding` | libs-base | [#926](https://github.com/gnustep/libs-base/pull/926) | merged as ed18c531b (2026-12-10) |
 | `windows-near-far` | libs-base | [#961](https://github.com/gnustep/libs-base/pull/961) | merged as 1a90d3387 (2026-12-15) |
 | `windows-pipe-available-data` | libs-base | [#962](https://github.com/gnustep/libs-base/pull/962) | merged as ef37550cd (2026-12-15) |
 | `windows-precise-time` | libs-base | [#960](https://github.com/gnustep/libs-base/pull/960) | merged as 1469b2c39 (2026-12-15) |
+| `windows-stdin-pipe` | libs-base | [#966](https://github.com/gnustep/libs-base/pull/966) | merged as 1313ed8eb (2026-12-16) |
 | `xml-attributes-dictionary-strings` | libs-base | [#925](https://github.com/gnustep/libs-base/pull/925) | merged as 2eb17fa87 (2026-12-09) |
 | `xml-detached-namespaces` | libs-base | [#959](https://github.com/gnustep/libs-base/pull/959) | merged as 408051a3d (2026-12-15) |
 | `xml-remove-namespace-in-use` | libs-base | [#959](https://github.com/gnustep/libs-base/pull/959) | merged as 408051a3d (2026-12-15), with `xml-detached-namespaces` |
