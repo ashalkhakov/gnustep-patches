@@ -12,7 +12,7 @@ works.
 
 ## Carried
 
-116 fixes.  "Used by" names who needs it; "(none: …)" means no other
+114 fixes.  "Used by" names who needs it; "(none: …)" means no other
 repository holds a copy of the patch, only this one.
 
 | Fix | Project | Test | Pull request | Used by |
@@ -20,9 +20,7 @@ repository holds a copy of the patch, only this one.
 | `autoreleased-return-value` | libobjc2 | test | [#426](https://github.com/gnustep/libobjc2/pull/426) closed unmerged | (none: ODataStore works around it) |
 | `block-imp-stride` | libobjc2 | test | not sent (libobjc2 takes no code written with LLMs) | (none: FreeCoreData's relationship setters use it from here) |
 | `predicate-secure-coding` | libs-base | test | [#969](https://github.com/gnustep/libs-base/pull/969) (issue [#766](https://github.com/gnustep/libs-base/issues/766)) | (none: FreeCoreData will use it from here) |
-| `predicate-string-escapes` | libs-base | test | [#970](https://github.com/gnustep/libs-base/pull/970) | (none: FreeCoreData and ORMKit's apps use it from here) |
-| `subquery-of-nil` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
-| `predicate-string-ordering` | libs-base | test | [#971](https://github.com/gnustep/libs-base/pull/971) | (none: FreeCoreData uses it from here) |
+| `subquery-of-nil` | libs-base | test | [#972](https://github.com/gnustep/libs-base/pull/972) | (none: FreeCoreData uses it from here) |
 | `arc4random-glibc` | libs-base | test | not sent yet | (none: every app built on the stack uses it from here, on glibc before 2.36 and on Windows; HomeRow's and UDCalc's shims are gone) |
 | `framework-dll-install-build-dir` | tools-make | none (NOTES.md has the reproduction) | not sent yet | (none: UDCodeKit's Windows install uses it from here) |
 | `collection-copy-is-shallow` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
@@ -228,6 +226,8 @@ repository holds a copy of the patch, only this one.
 | `predicate-nil-constant-format` | libs-base | [#845](https://github.com/gnustep/libs-base/pull/845) | merged as e88c4a03d (2026-10-14) |
 | `predicate-ordering-without-compare` | libs-base | [#946](https://github.com/gnustep/libs-base/pull/946) | merged as 7f80e67dd (2026-12-14) |
 | `predicate-string-constant-format` | libs-base | [#951](https://github.com/gnustep/libs-base/pull/951) | merged as 05cc648a9 (2026-12-15) |
+| `predicate-string-escapes` | libs-base | [#970](https://github.com/gnustep/libs-base/pull/970) | merged as 19f2f9419 (2026-12-16) |
+| `predicate-string-ordering` | libs-base | [#971](https://github.com/gnustep/libs-base/pull/971) | merged as 4c196d41e (2026-12-16) |
 | `predicate-subquery` | libs-base | [#829](https://github.com/gnustep/libs-base/pull/829) | merged as aac55d9c2 (2026-10-10) |
 | `sax-handler-calloc` | libs-base | [#830](https://github.com/gnustep/libs-base/pull/830) | merged as 434b1f806 (2026-10-06) |
 | `selector-and-fetch-expressions` | libs-base | [#843](https://github.com/gnustep/libs-base/pull/843) | merged as a588655c9 (2026-10-13) |
