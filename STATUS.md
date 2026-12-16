@@ -61,7 +61,6 @@ repository holds a copy of the patch, only this one.
 | `splitview-set-position-did-resize` | libs-gui | test | not sent yet | (none: TopoText uses it from here) |
 | `tableview-bound-value-transform` | libs-gui | test | [#981](https://github.com/gnustep/libs-gui/pull/981) | (none: WorkflowKit uses it from here) |
 | `tableview-prototype-identifier` | libs-gui | test | [#1005](https://github.com/gnustep/libs-gui/pull/1005) | (none: UDCalc will use it from here) |
-| `buildtool-xcodebuild-settings` | libs-xcode | test | [#28](https://github.com/gnustep/libs-xcode/pull/28) | (none: UDCode will use it from here) |
 | `main-thread-gnu-source` | tools-xctest (danjboyd's fork) | build | [#84](https://github.com/danjboyd/tools-xctest/pull/84) | (none: the stack's xctest) |
 | `xctest-libraries-in-order` | tools-xctest (danjboyd's fork) | build | [#85](https://github.com/danjboyd/tools-xctest/pull/85) | (none: the stack's xctest) |
 | `scrollview-autohide-reentrancy` | libs-gui | test | not sent yet | (none: UDCalc will use it from here; Gershwin needs its own copy, see NOTES.md) |
@@ -259,6 +258,7 @@ repository holds a copy of the patch, only this one.
 | `tableau-expression-lifetime-test` | libs-gui | [#980](https://github.com/gnustep/libs-gui/pull/980) | merged as 1615b4e4f (2026-10-09) |
 | `tracking-walk-retains-subviews` | libs-gui | [#983](https://github.com/gnustep/libs-gui/pull/983) | merged as a8bdf7400 (2026-10-11) |
 | `xib-date-picker` | libs-gui | [#984](https://github.com/gnustep/libs-gui/pull/984) | merged as fdc5cfe83 (2026-10-13) |
+| `buildtool-xcodebuild-settings` | libs-xcode | [#28](https://github.com/gnustep/libs-xcode/pull/28) | merged as 9ddd817 (2026-12-16) |
 | `keep-nib-textfield-bezel` | gershwin-eau-theme | [#62](https://github.com/gershwin-desktop/gershwin-eau-theme/pull/62) | merged by the maintainer as #64, fd3f97730 (2026-10-08) |
 | `nsalert-window-ownership` | gershwin-eau-theme | [#63](https://github.com/gershwin-desktop/gershwin-eau-theme/pull/63) | closed; `dev` fixed the same bug itself |
 
