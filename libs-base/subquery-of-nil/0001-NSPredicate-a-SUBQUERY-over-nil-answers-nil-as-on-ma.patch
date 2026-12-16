@@ -1,4 +1,4 @@
-From bb42b72ac076bf1a92ced6426d177bf57c2d43bd Mon Sep 17 00:00:00 2001
+From 4d140a9123e925340a03f8c6f6834eabd0a73556 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Mon, 14 Dec 2026 19:40:15 +0000
 Subject: [PATCH] NSPredicate: a SUBQUERY over nil answers nil, as on macOS
@@ -13,17 +13,17 @@ Core Data evaluates such a predicate in memory for a context's pending
 objects, and its SQL stores answer it as Apple's do; an object without the
 collection answered one way from the store and the other from memory.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Patch done with help of AI.
 ---
  Source/NSPredicate.m              |  2 +-
  Tests/base/NSPredicate/subquery.m | 21 +++++++++++++++++++++
  2 files changed, 22 insertions(+), 1 deletion(-)
 
 diff --git a/Source/NSPredicate.m b/Source/NSPredicate.m
-index a52268d..a79de96 100644
+index 1b1ccfa81..48db10f2f 100644
 --- a/Source/NSPredicate.m
 +++ b/Source/NSPredicate.m
-@@ -3252,7 +3252,7 @@ do { \
+@@ -3275,7 +3275,7 @@ - (id) expressionValueWithObject: (id)object
    collection = [_collection expressionValueWithObject: object context: context];
    if (nil == collection)
      {
@@ -33,7 +33,7 @@ index a52268d..a79de96 100644
    if (NO == [collection respondsToSelector: @selector(objectEnumerator)])
      {
 diff --git a/Tests/base/NSPredicate/subquery.m b/Tests/base/NSPredicate/subquery.m
-index a81c16c..587bb33 100644
+index a81c16cdd..587bb3357 100644
 --- a/Tests/base/NSPredicate/subquery.m
 +++ b/Tests/base/NSPredicate/subquery.m
 @@ -31,6 +31,7 @@ int main(void)
@@ -72,5 +72,5 @@ index a81c16c..587bb33 100644
     * key path composition could not do before either.
     */
 -- 
-2.43.0
+2.50.1 (Apple Git-155)
 
