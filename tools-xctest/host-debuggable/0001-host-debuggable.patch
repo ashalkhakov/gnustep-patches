@@ -1,0 +1,279 @@
+From fec95adbfb6d189382c8524569645b94db9aec94 Mon Sep 17 00:00:00 2001
+From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
+Date: Wed, 16 Dec 2026 11:55:35 +0500
+Subject: [PATCH] -host-debuggable: a debugger that waits for the host may
+ attach to it
+
+On Linux with Yama's ptrace_scope at 1 (Ubuntu's default) a process may
+trace only its descendants, so a debugger waiting for the host by name
+(lldb -n App -w, an IDE's attach) is refused: xctest started the app, not
+the debugger.
+
+With -host-debuggable xctest starts the host through itself: the child
+(main's -host-exec-debuggable) calls prctl(PR_SET_PTRACER,
+PR_SET_PTRACER_ANY), which an exec keeps, then executes the application
+with libXCTestHost preloaded. The preload is passed as an argument, not
+in the child's environment, so libXCTestHost doesn't load into xctest and
+take the configuration there. Allowing the tracer before the exec means
+the application is traceable from its first instruction, so a debugger
+that finds it as soon as it appears can attach. Elsewhere the option
+changes nothing.
+
+HostedTraceTests (run-hosted-tests.sh, Linux) forks a child of the app
+that attaches to it: allowed with -host-debuggable; refused without it
+where ptrace_scope is 1, as on GitHub's Ubuntu runners.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ README.md                           |  6 ++++
+ Tests/HostedFixture/HostedFixture.m | 49 ++++++++++++++++++++++++++
+ Tests/run-hosted-tests.sh           | 14 ++++++++
+ main.m                              | 53 +++++++++++++++++++++++++++--
+ xctest.1                            |  9 +++++
+ 5 files changed, 128 insertions(+), 3 deletions(-)
+
+diff --git a/README.md b/README.md
+index fcc29cf..db346a4 100644
+--- a/README.md
++++ b/README.md
+@@ -462,6 +462,12 @@ and fails; the tests themselves have no time limit. On a headless machine, run
+ it under `xvfb-run -a`. Tests that also run without a host can skip themselves
+ with `XCTSkipUnless(NSApp != nil)`.
+ 
++To debug the tests inside the app, start the debugger waiting for it
++(`lldb -n MyApp -w`, an IDE's attach to a process by name) and run xctest
++with `-host-debuggable`. On Linux a debugger may otherwise trace only what
++it started itself (Yama's `ptrace_scope` 1, Ubuntu's default); with it, the
++app lets any of your processes trace it from its first instruction.
++
+ #### Driving modal windows from a test thread
+ 
+ On the main thread, a test that opens a modal window (`-[NSAlert runModal]`,
+diff --git a/Tests/HostedFixture/HostedFixture.m b/Tests/HostedFixture/HostedFixture.m
+index 68d58a4..eee6f9c 100644
+--- a/Tests/HostedFixture/HostedFixture.m
++++ b/Tests/HostedFixture/HostedFixture.m
+@@ -59,6 +59,55 @@ - (void)testChildProcessesDoNotRunTheTestsAgain
+ 
+ @end
+ 
++#if defined(__linux__)
++#include <errno.h>
++#include <sys/ptrace.h>
++#include <sys/wait.h>
++#include <unistd.h>
++#endif
++
++// Whether a process the application didn't start may trace it, as a
++// debugger attaching to it is: run-hosted-tests.sh says which it expects in
++// HOSTED_TRACE_EXPECT ("yes" with -host-debuggable).
++@interface HostedTraceTests : XCTestCase
++@end
++
++@implementation HostedTraceTests
++
++- (void)setUp
++{
++    XCTSkipUnless(NSApp != nil, @"needs a host application");
++    XCTSkipUnless(getenv("HOSTED_TRACE_EXPECT") != NULL, @"run-hosted-tests.sh says what to expect");
++}
++
++- (void)testAnotherProcessMayTraceTheApplicationOnlyWhenDebuggable
++{
++#if defined(__linux__)
++    BOOL expected = strcmp(getenv("HOSTED_TRACE_EXPECT"), "yes") == 0;
++    pid_t application = getpid();
++    pid_t child = fork();
++    int status = 0;
++
++    if (child == 0) {
++        if (ptrace(PTRACE_ATTACH, application, NULL, NULL) != 0) {
++            _exit(errno == EPERM ? 2 : 3);
++        }
++        waitpid(application, &status, __WALL);
++        ptrace(PTRACE_DETACH, application, NULL, NULL);
++        _exit(0);
++    }
++    XCTAssertTrue(child > 0);
++    while (waitpid(child, &status, 0) < 0 && errno == EINTR) {
++    }
++    XCTAssertTrue(WIFEXITED(status));
++    XCTAssertEqual(WEXITSTATUS(status), expected ? 0 : 2);
++#else
++    XCTSkip(@"Linux only");
++#endif
++}
++
++@end
++
+ @interface HostedFailureTests : XCTestCase
+ @end
+ 
+diff --git a/Tests/run-hosted-tests.sh b/Tests/run-hosted-tests.sh
+index 475224c..a3384cb 100755
+--- a/Tests/run-hosted-tests.sh
++++ b/Tests/run-hosted-tests.sh
+@@ -56,6 +56,20 @@ assert_contains "Test Case '-[HostedTests testCanSeeTheApplicationsWindows]' pas
+ grep -q '<testsuite name="HostedTests" tests="4" failures="0"' "$report_dir/hosted.xml" \
+   || fail "expected a JUnit report from the host"
+ 
++# -host-debuggable: a debugger that didn't start the app may trace it, where
++# Linux otherwise refuses one (Yama's ptrace_scope 1); without it, not.
++if [ "$(uname -s)" = Linux ]; then
++  HOSTED_TRACE_EXPECT=yes run_hosted -host-debuggable -only-testing:HostedFixture/HostedTraceTests
++  assert_status 0
++  assert_contains "HostedTraceTests: 1 tests PASSED"
++  assert_not_contains " SKIPPED at "
++  if [ "$(cat /proc/sys/kernel/yama/ptrace_scope 2>/dev/null)" = 1 ]; then
++    HOSTED_TRACE_EXPECT=no run_hosted -only-testing:HostedFixture/HostedTraceTests
++    assert_status 0
++    assert_contains "HostedTraceTests: 1 tests PASSED"
++  fi
++fi
++
+ # An app that quits without launching is an error, not a pass.
+ HOSTAPP_EXIT_EARLY=1 run_hosted
+ assert_status 1
+diff --git a/main.m b/main.m
+index 9e6cb41..a2b87db 100644
+--- a/main.m
++++ b/main.m
+@@ -25,6 +25,11 @@
+ #else
+ #include <dlfcn.h>
+ #include <limits.h>
++#if defined(__linux__)
++#include <errno.h>
++#include <string.h>
++#include <sys/prctl.h>
++#endif
+ #include <signal.h>
+ #include <unistd.h>
+ #endif
+@@ -60,6 +65,8 @@ static void PrintUsage(FILE *stream)
+     fprintf(stream, "  -list-tests                 List the selected tests, one identifier per line, without running them\n");
+     fprintf(stream, "  -list-tests-json            List the selected tests as JSON, without running them\n");
+     fprintf(stream, "  -host <app>                 Run the tests inside a running application (.app or executable)\n");
++    fprintf(stream, "  -host-debuggable            Let any of your processes attach a debugger to the host, where\n");
++    fprintf(stream, "                              Linux lets one trace only what it started (Yama ptrace_scope 1)\n");
+     fprintf(stream, "  -host-launch-timeout <s>    Give up if the host hasn't started the tests after <s> seconds\n");
+     fprintf(stream, "                              (default 60; 0 waits forever; test time doesn't count)\n");
+     fprintf(stream, "  -performance-baselines <path>  Fail measured tests that regress against these baselines (JSON)\n");
+@@ -358,7 +365,7 @@ static int RunTestsInHost(NSString *hostPath, NSString *testBundlePath, NSString
+                           GSXCTestRepetitionMode repetitionMode, NSInteger testIterations,
+                           BOOL randomOrder, unsigned long long orderSeed,
+                           BOOL testTimeoutsEnabled, NSTimeInterval defaultAllowance,
+-                          NSTimeInterval maximumAllowance, NSTimeInterval launchTimeout)
++                          NSTimeInterval maximumAllowance, NSTimeInterval launchTimeout, BOOL debuggable)
+ {
+     fprintf(stderr, "xctest: -host is not supported on Windows\n");
+     return 1;
+@@ -395,7 +402,7 @@ static int RunTestsInHost(NSString *hostPath, NSString *testBundlePath, NSString
+                           GSXCTestRepetitionMode repetitionMode, NSInteger testIterations,
+                           BOOL randomOrder, unsigned long long orderSeed,
+                           BOOL testTimeoutsEnabled, NSTimeInterval defaultAllowance,
+-                          NSTimeInterval maximumAllowance, NSTimeInterval launchTimeout)
++                          NSTimeInterval maximumAllowance, NSTimeInterval launchTimeout, BOOL debuggable)
+ {
+     NSFileManager *fileManager = [NSFileManager defaultManager];
+     NSString *executable = hostPath;
+@@ -484,6 +491,29 @@ static int RunTestsInHost(NSString *hostPath, NSString *testBundlePath, NSString
+     NSTask *task = [[[NSTask alloc] init] autorelease];
+     [task setLaunchPath:executable];
+     [task setArguments:[NSArray array]];
++#if defined(__linux__)
++    // Through xctest itself (main's -host-exec-debuggable), which allows any
++    // tracer and then executes the application with the preload: so a
++    // debugger that waits for the application finds it traceable at once.
++    if (debuggable) {
++        char selfPath[PATH_MAX];
++        ssize_t length = readlink("/proc/self/exe", selfPath, sizeof(selfPath) - 1);
++
++        if (length <= 0) {
++            fprintf(stderr, "xctest: could not find xctest's own executable for -host-debuggable\n");
++            return 1;
++        }
++        selfPath[length] = '\0';
++        [task setLaunchPath:[NSString stringWithUTF8String:selfPath]];
++        [task setArguments:[NSArray arrayWithObjects:@"-host-exec-debuggable",
++                            [environment objectForKey:@"LD_PRELOAD"], executable, nil]];
++        if ([originalPreload length] > 0) {
++            [environment setObject:originalPreload forKey:@"LD_PRELOAD"];
++        } else {
++            [environment removeObjectForKey:@"LD_PRELOAD"];
++        }
++    }
++#endif
+     [task setEnvironment:environment];
+     NSString *startedFile = [statusFile stringByAppendingString:@".started"];
+     NSDate *launchDeadline = [NSDate dateWithTimeIntervalSinceNow:launchTimeout];
+@@ -589,6 +619,17 @@ static BOOL ListTests(GSXCTestRunner *runner, NSString *testBundlePath, NSString
+ }
+ 
+ int main(int argc, char *argv[]) {
++#if defined(__linux__)
++    // -host-debuggable's launch of the host: allow any tracer, which an exec
++    // keeps, then become the application with libXCTestHost preloaded.
++    if (argc == 4 && strcmp(argv[1], "-host-exec-debuggable") == 0) {
++        prctl(PR_SET_PTRACER, PR_SET_PTRACER_ANY, 0, 0, 0);
++        setenv("LD_PRELOAD", argv[2], 1);
++        execv(argv[3], &argv[3]);
++        fprintf(stderr, "xctest: could not run host application '%s': %s\n", argv[3], strerror(errno));
++        return 127;
++    }
++#endif
+ #if defined(_WIN32)
+     // "\n" stays "\n", as on other systems: test lists and JSON are read by
+     // scripts, and Windows consoles show it as a line break.
+@@ -607,6 +648,7 @@ int main(int argc, char *argv[]) {
+     BOOL listTests = NO;
+     BOOL listTestsAsJSON = NO;
+     NSString *hostPath = nil;
++    BOOL hostDebuggable = NO;
+     NSTimeInterval hostLaunchTimeout = 60;
+     NSString *performanceBaselinesPath = nil;
+     BOOL updatePerformanceBaselines = NO;
+@@ -896,6 +938,11 @@ int main(int argc, char *argv[]) {
+             continue;
+         }
+ 
++        if ([argument isEqualToString:@"-host-debuggable"]) {
++            hostDebuggable = YES;
++            continue;
++        }
++
+         if ([argument isEqualToString:@"-host-launch-timeout"]) {
+             char *end = NULL;
+             hostLaunchTimeout = (i + 1 < argc) ? strtod(argv[++i], &end) : -1;
+@@ -1055,7 +1102,7 @@ int main(int argc, char *argv[]) {
+                                   performanceReportPath,
+                                   repetitionMode, testIterations, randomOrder, orderSeed,
+                                   testTimeoutsEnabled,
+-                                  defaultAllowance, maximumAllowance, hostLaunchTimeout);
++                                  defaultAllowance, maximumAllowance, hostLaunchTimeout, hostDebuggable);
+         goto cleanup;
+     }
+ 
+diff --git a/xctest.1 b/xctest.1
+index 41debd0..71192cf 100644
+--- a/xctest.1
++++ b/xctest.1
+@@ -140,6 +140,15 @@ Stop the application and fail if it hasn't started the tests within
+ .I seconds
+ (default 60; 0 waits forever).
+ The tests themselves have no time limit.
++.TP
++.B \-host\-debuggable
++Let any process of yours attach a debugger to the application, from the
++moment it starts: one that waits for it by name finds it traceable.
++Linux otherwise lets a debugger trace only what it started itself
++(Yama's
++.B ptrace_scope
++1, Ubuntu's default).
++Linux only; elsewhere it changes nothing.
+ .SS Performance tests
+ .TP
+ .BI \-performance\-baselines " path"
+-- 
+2.50.1 (Apple Git-155)
+
