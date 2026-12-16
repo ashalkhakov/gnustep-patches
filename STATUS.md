@@ -19,7 +19,7 @@ repository holds a copy of the patch, only this one.
 | --- | --- | --- | --- | --- |
 | `autoreleased-return-value` | libobjc2 | test | [#426](https://github.com/gnustep/libobjc2/pull/426) closed unmerged | (none: ODataStore works around it) |
 | `block-imp-stride` | libobjc2 | test | not sent (libobjc2 takes no code written with LLMs) | (none: FreeCoreData's relationship setters use it from here) |
-| `predicate-secure-coding` | libs-base | test | not sent yet ([#766](https://github.com/gnustep/libs-base/issues/766)) | (none: FreeCoreData will use it from here) |
+| `predicate-secure-coding` | libs-base | test | [#969](https://github.com/gnustep/libs-base/pull/969) (issue [#766](https://github.com/gnustep/libs-base/issues/766)) | (none: FreeCoreData will use it from here) |
 | `predicate-string-escapes` | libs-base | test | not sent yet | (none: FreeCoreData and ORMKit's apps use it from here) |
 | `subquery-of-nil` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
 | `predicate-string-ordering` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
