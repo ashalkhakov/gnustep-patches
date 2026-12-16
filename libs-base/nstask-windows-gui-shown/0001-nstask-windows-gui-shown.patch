@@ -1,4 +1,4 @@
-From 329e67d04b962f7b68a5eb7867fe5ca68018c425 Mon Sep 17 00:00:00 2001
+From cb917f6d5560ef6973a05ed6bf681765e6f293da Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Mon, 26 Oct 2026 18:42:32 +0000
 Subject: [PATCH] NSTask: a GUI program started on Windows shows its windows
@@ -18,10 +18,10 @@ is started hidden, the second with no show state. Skipped off Windows.
 Patch done with help of AI.
 ---
  Source/NSTask.m                         | 50 ++++++++++++++++++++--
- Tests/base/NSTask/Helpers/GNUmakefile   |  9 ++++
+ Tests/base/NSTask/Helpers/GNUmakefile   | 13 ++++++
  Tests/base/NSTask/Helpers/startupinfo.c | 17 ++++++++
  Tests/base/NSTask/guiShown.m            | 55 +++++++++++++++++++++++++
- 4 files changed, 128 insertions(+), 3 deletions(-)
+ 4 files changed, 132 insertions(+), 3 deletions(-)
  create mode 100644 Tests/base/NSTask/Helpers/startupinfo.c
  create mode 100644 Tests/base/NSTask/guiShown.m
 
@@ -95,10 +95,10 @@ index e0649d6e8..bd9b6c3cb 100644
    /* Make the handles inheritable only temporarily while launching the
     * child task.  This section must be lock protected so we don't have
 diff --git a/Tests/base/NSTask/Helpers/GNUmakefile b/Tests/base/NSTask/Helpers/GNUmakefile
-index a337954a9..667ee44f4 100644
+index a337954a9..3b558f709 100644
 --- a/Tests/base/NSTask/Helpers/GNUmakefile
 +++ b/Tests/base/NSTask/Helpers/GNUmakefile
-@@ -23,6 +23,15 @@ testenvvar_OBJC_FILES = testenvvar.m
+@@ -23,6 +23,19 @@ testenvvar_OBJC_FILES = testenvvar.m
  
  testsimple_OBJC_FILES = testsimple.m
  
@@ -108,7 +108,11 @@ index a337954a9..667ee44f4 100644
 +TOOL_NAME += startupinfo startupinfogui
 +startupinfo_C_FILES = startupinfo.c
 +startupinfogui_C_FILES = startupinfo.c
++ifeq ($(GNUSTEP_TARGET_OS), windows)
++startupinfogui_LDFLAGS += -Wl,-subsystem:windows -Wl,-entry:mainCRTStartup
++else
 +startupinfogui_LDFLAGS += -mwindows
++endif
 +endif
 +
  -include GNUmakefile.preamble
