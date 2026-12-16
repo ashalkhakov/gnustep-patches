@@ -24,7 +24,7 @@ repository holds a copy of the patch, only this one.
 | `subquery-of-nil` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
 | `predicate-string-ordering` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
 | `arc4random-glibc` | libs-base | test | not sent yet | (none: every app built on the stack uses it from here, on glibc before 2.36 and on Windows; HomeRow's and UDCalc's shims are gone) |
-| `windows-stdin-pipe` | libs-base | test | not sent yet | (none: UDCode's debug adapter on Windows uses it from here) |
+| `windows-stdin-pipe` | libs-base | test | [#966](https://github.com/gnustep/libs-base/pull/966) | (none: UDCode's debug adapter on Windows uses it from here) |
 | `framework-dll-install-build-dir` | tools-make | none (NOTES.md has the reproduction) | not sent yet | (none: UDCodeKit's Windows install uses it from here) |
 | `collection-copy-is-shallow` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
 | `methodsignature-thread-race` | libs-base | test | not sent yet | (none: FreeCloudKit's server asks each signature once before it serves meanwhile) |
@@ -75,7 +75,7 @@ repository holds a copy of the patch, only this one.
 | `window-close-keeps-controller` | libs-gui | test | not sent yet | (none: UDQuakeTools' Quarry uses it from here) |
 | `nsopen-windows-path` | libs-gui | test | not sent yet | (none: ORMDesigner on Windows uses it from here) |
 | `document-legacy-forwards` | libs-gui | test | not sent yet | (none: ORMDesigner on Windows uses it from here) |
-| `urlsession-windows-write` | libs-base | test | not sent yet | (none: LogBook's sync on Windows uses it from here) |
+| `urlsession-windows-write` | libs-base | test | [#967](https://github.com/gnustep/libs-base/pull/967) | (none: LogBook's sync on Windows uses it from here) |
 | `layoutmanager-should-set-line-fragment-rect` | libs-gui | test | not sent yet | (none: UDCode's diff editor will use it from here) |
 | `textfield-binding-end-editing` | libs-gui | test | not sent yet | (none: XFormsKit's designer uses it from here) |
 | `textview-field-editor-undo` | libs-gui | test | not sent yet | (none: XFormsKit's designer uses it from here) |

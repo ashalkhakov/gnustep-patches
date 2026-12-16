@@ -1,4 +1,4 @@
-From 4308aea775154730939bb2161ae8a06af5585a08 Mon Sep 17 00:00:00 2001
+From db2c2a478a35a972e18c6d0c3b30622b0b6b825e Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Tue, 27 Oct 2026 19:33:10 +0500
 Subject: [PATCH] win32: a standard stream is a console's only when it is a
@@ -46,7 +46,7 @@ Patch done with help of AI.
  create mode 100644 Tests/base/NSFileHandle/stdinPipe.m
 
 diff --git a/Source/win32/GSFileHandle.m b/Source/win32/GSFileHandle.m
-index e252bdd51..c20014dd7 100644
+index 9483a9913..cdfb64e8b 100644
 --- a/Source/win32/GSFileHandle.m
 +++ b/Source/win32/GSFileHandle.m
 @@ -1075,6 +1075,27 @@ - (id) initForUpdatingAtPath: (NSString*)path
@@ -104,7 +104,7 @@ index e252bdd51..c20014dd7 100644
            fh_stdout = RETAIN(self);
          }
      }
-@@ -2266,6 +2287,7 @@ - (void) receivedEventRead
+@@ -2267,6 +2288,7 @@ - (void) receivedEventRead
                [readInfo setObject: s forKey: GSFileHandleNotificationError];
  
                NSLog(@"%@", s);
