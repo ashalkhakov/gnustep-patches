@@ -20,9 +20,9 @@ repository holds a copy of the patch, only this one.
 | `autoreleased-return-value` | libobjc2 | test | [#426](https://github.com/gnustep/libobjc2/pull/426) closed unmerged | (none: ODataStore works around it) |
 | `block-imp-stride` | libobjc2 | test | not sent (libobjc2 takes no code written with LLMs) | (none: FreeCoreData's relationship setters use it from here) |
 | `predicate-secure-coding` | libs-base | test | [#969](https://github.com/gnustep/libs-base/pull/969) (issue [#766](https://github.com/gnustep/libs-base/issues/766)) | (none: FreeCoreData will use it from here) |
-| `predicate-string-escapes` | libs-base | test | not sent yet | (none: FreeCoreData and ORMKit's apps use it from here) |
+| `predicate-string-escapes` | libs-base | test | [#970](https://github.com/gnustep/libs-base/pull/970) | (none: FreeCoreData and ORMKit's apps use it from here) |
 | `subquery-of-nil` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
-| `predicate-string-ordering` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
+| `predicate-string-ordering` | libs-base | test | [#971](https://github.com/gnustep/libs-base/pull/971) | (none: FreeCoreData uses it from here) |
 | `arc4random-glibc` | libs-base | test | not sent yet | (none: every app built on the stack uses it from here, on glibc before 2.36 and on Windows; HomeRow's and UDCalc's shims are gone) |
 | `framework-dll-install-build-dir` | tools-make | none (NOTES.md has the reproduction) | not sent yet | (none: UDCodeKit's Windows install uses it from here) |
 | `collection-copy-is-shallow` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |

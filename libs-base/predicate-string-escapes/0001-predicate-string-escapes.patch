@@ -1,4 +1,4 @@
-From fe18325c3eab3ca873f82eb1c8b2eee93b607cec Mon Sep 17 00:00:00 2001
+From 91b37a758cf6bf9ad0e67b9d2d1cba823f22bfdf Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Mon, 19 Oct 2026 11:42:07 +0000
 Subject: [PATCH] Read backslash escapes in a predicate format's quoted strings
@@ -22,6 +22,8 @@ it now skips an escaped quote too, so an argument after one is not lost.
 Tests/base/NSPredicate/stringEscapes.m covers each escape, a pattern and a
 quoted string surviving their description, and an argument after an
 escaped quote; eleven of its thirteen checks fail without the change.
+
+Patch done with help of AI.
 ---
  Source/NSPredicate.m                   | 128 ++++++++++++++++---------
  Tests/base/NSPredicate/stringEscapes.m |  65 +++++++++++++
@@ -29,10 +31,10 @@ escaped quote; eleven of its thirteen checks fail without the change.
  create mode 100644 Tests/base/NSPredicate/stringEscapes.m
 
 diff --git a/Source/NSPredicate.m b/Source/NSPredicate.m
-index a9bfc83..6bacd7c 100644
+index c19daca4e..653834c40 100644
 --- a/Source/NSPredicate.m
 +++ b/Source/NSPredicate.m
-@@ -170,6 +170,7 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
+@@ -89,6 +89,7 @@ - (NSExpression *) parseMultiplicationExpression;
  - (NSExpression *) parseAdditionExpression;
  - (NSExpression *) parseBinaryExpression;
  - (NSExpression *) parseSimpleExpression;
@@ -40,7 +42,7 @@ index a9bfc83..6bacd7c 100644
  
  @end
  
-@@ -556,21 +557,17 @@ argumentsFromFormat(NSString *format, va_list args)
+@@ -475,21 +476,17 @@ + (NSPredicate *) predicateWithFormat: (NSString *)format
                  break;
              }
          }
@@ -68,7 +70,7 @@ index a9bfc83..6bacd7c 100644
                  {
                    break;
                  }
-@@ -4939,6 +4936,79 @@ GSKeyPathIfKeyPath(NSExpression *expression)
+@@ -4731,6 +4728,79 @@ - (NSExpression *) parseIdentifierExpression
    return [NSExpression expressionForKeyPath: ident];
  }
  
@@ -148,7 +150,7 @@ index a9bfc83..6bacd7c 100644
  - (NSExpression *) parseSimpleExpression
  {
    unsigned      location;
-@@ -5160,44 +5230,14 @@ GSKeyPathIfKeyPath(NSExpression *expression)
+@@ -4952,44 +5022,14 @@ - (NSExpression *) parseSimpleExpression
  	
    if ([self scanString: @"\"" intoString: NULL])
      {
@@ -199,7 +201,7 @@ index a9bfc83..6bacd7c 100644
    if ([self scanString: @"@" intoString: NULL])
 diff --git a/Tests/base/NSPredicate/stringEscapes.m b/Tests/base/NSPredicate/stringEscapes.m
 new file mode 100644
-index 0000000..37aa257
+index 000000000..37aa2572b
 --- /dev/null
 +++ b/Tests/base/NSPredicate/stringEscapes.m
 @@ -0,0 +1,65 @@
@@ -269,5 +271,5 @@ index 0000000..37aa257
 +  return 0;
 +}
 -- 
-2.43.0
+2.50.1 (Apple Git-155)
 

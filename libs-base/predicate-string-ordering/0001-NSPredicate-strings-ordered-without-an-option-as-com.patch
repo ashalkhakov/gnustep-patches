@@ -1,4 +1,4 @@
-From de058e196e428cc51954774b9883dfe275490e01 Mon Sep 17 00:00:00 2001
+From 79b8d7200d590cf7b2cc9d794a00eeaaefb2998c Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Mon, 14 Dec 2026 20:02:47 +0000
 Subject: [PATCH] NSPredicate: strings ordered without an option as -compare:
@@ -14,6 +14,8 @@ after every ASCII letter.  macOS compares them, with no option, as
 -compare: does, where é is an e and an accent: before f, and the same as
 its decomposed form.  With [c] or [d] (or [n]) macOS compares literally,
 as this already did, and == is still -isEqual:.
+
+Patch done with help of AI.
 ---
  Source/NSPredicate.m                    | 11 +++++--
  Tests/base/NSPredicate/stringOrdering.m | 43 +++++++++++++++++++++++++
@@ -21,10 +23,10 @@ as this already did, and == is still -isEqual:.
  create mode 100644 Tests/base/NSPredicate/stringOrdering.m
 
 diff --git a/Source/NSPredicate.m b/Source/NSPredicate.m
-index a52268d..13b706d 100644
+index c19daca4e..a71551269 100644
 --- a/Source/NSPredicate.m
 +++ b/Source/NSPredicate.m
-@@ -1564,8 +1564,15 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1564,8 +1564,15 @@ - (BOOL) _evaluateLeftValue: (id)leftResult
        if ([leftResult isKindOfClass:stringClass] &&
            [rightResult isKindOfClass:stringClass])
          {
@@ -44,7 +46,7 @@ index a52268d..13b706d 100644
          && [leftResult methodForSelector: @selector(compare:)]
 diff --git a/Tests/base/NSPredicate/stringOrdering.m b/Tests/base/NSPredicate/stringOrdering.m
 new file mode 100644
-index 0000000..85fa5e0
+index 000000000..85fa5e03c
 --- /dev/null
 +++ b/Tests/base/NSPredicate/stringOrdering.m
 @@ -0,0 +1,43 @@
@@ -92,5 +94,5 @@ index 0000000..85fa5e0
 +  return 0;
 +}
 -- 
-2.43.0
+2.50.1 (Apple Git-155)
 
