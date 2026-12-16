@@ -1,4 +1,4 @@
-From 3898eb640d6b8d9da3750831726588014dfc745d Mon Sep 17 00:00:00 2001
+From cd465c0c76b0c876ed0c26e2b89dfef84b7e657c Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Sat, 10 Oct 2026 21:21:36 +0500
 Subject: [PATCH] NSPredicate and NSExpression support secure coding and
@@ -23,10 +23,10 @@ names what may be in it: expressions, subpredicates, its operator,
 strings, and for a constant the classes OS X reads there without being
 told (the property list classes, NSNull, NSOrderedSet, NSURL and
 NSUUID), as well as anything the caller allowed.  NSCoder gains
--allowedClasses (OS X 10.13) for that, and NSNull supports secure
-coding, since a comparison with nil holds one.  NSOrderedSet, NSURL and
-NSUUID do not support secure coding here yet, so a constant of one of
-those is refused until they do.
+-allowedClasses (OS X 10.13) for that.  NSNull supports secure coding,
+since a comparison with nil holds one, and so do NSOrderedSet, whose
+objects are checked as an array's are, and NSURL, which reads its base
+as a URL and its relative part as a string.
 
 The objects that may not evaluate are kept in a table rather than
 flagged in an instance variable, so that the public classes keep their
@@ -35,9 +35,11 @@ something.  SELF reads back as the shared expression, which is never
 disabled.
 
 Tests/base/NSPredicate/secureCoding.m checks each of these against what
-Apple's Foundation does with the same calls.  Without the change 32 of
-its 35 checks fail; with it they pass, and so do the NSPredicate,
-NSKeyedArchiver, NSArchiver, NSArray, NSDictionary and NSSet tests.
+Apple's Foundation does with the same calls, and NSOrderedSet/secure.m
+and NSURL/secure.m an ordered set and a URL on their own.  Without the
+change 47 of their 51 checks fail; with it they pass, and so do the
+NSPredicate, NSKeyedArchiver, NSArchiver, NSArray, NSDictionary, NSSet,
+NSOrderedSet and NSURL tests.
 
 The key paths, functions and fetch requests #843 added are decoded the
 same way: a function's operand, a key path's target, and a fetch
@@ -48,14 +50,22 @@ Patch done with help of AI.
  Headers/Foundation/NSCoder.h          |   7 +
  Headers/Foundation/NSExpression.h     |   9 +-
  Headers/Foundation/NSNull.h           |   2 +-
+ Headers/Foundation/NSOrderedSet.h     |   1 +
  Headers/Foundation/NSPredicate.h      |   9 +-
+ Headers/Foundation/NSURL.h            |   3 +-
  Source/NSCoder.m                      |   5 +
  Source/NSKeyedUnarchiver.m            |   5 +
  Source/NSNull.m                       |   5 +
+ Source/NSOrderedSet.m                 |   5 +
  Source/NSPredicate.m                  | 309 +++++++++++++++++++++++---
- Tests/base/NSPredicate/secureCoding.m | 210 +++++++++++++++++
- 9 files changed, 521 insertions(+), 40 deletions(-)
+ Source/NSURL.m                        |  10 +-
+ Tests/base/NSOrderedSet/secure.m      |  60 +++++
+ Tests/base/NSPredicate/secureCoding.m | 227 +++++++++++++++++++
+ Tests/base/NSURL/secure.m             |  44 ++++
+ 15 files changed, 658 insertions(+), 43 deletions(-)
+ create mode 100644 Tests/base/NSOrderedSet/secure.m
  create mode 100644 Tests/base/NSPredicate/secureCoding.m
+ create mode 100644 Tests/base/NSURL/secure.m
 
 diff --git a/Headers/Foundation/NSCoder.h b/Headers/Foundation/NSCoder.h
 index 41805bbfb..454019e6c 100644
@@ -115,6 +125,18 @@ index 4570a200a..004008ffa 100644
  + (NSNull*) null;
  @end
  
+diff --git a/Headers/Foundation/NSOrderedSet.h b/Headers/Foundation/NSOrderedSet.h
+index 825b515e3..c1d4f068c 100644
+--- a/Headers/Foundation/NSOrderedSet.h
++++ b/Headers/Foundation/NSOrderedSet.h
+@@ -53,6 +53,7 @@ extern "C" {
+  */
+ GS_EXPORT_CLASS
+ @interface GS_GENERIC_CLASS(NSOrderedSet, __covariant ElementT) : NSObject <NSCoding,
++  NSSecureCoding,
+   NSCopying,
+   NSMutableCopying,
+   NSFastEnumeration>
 diff --git a/Headers/Foundation/NSPredicate.h b/Headers/Foundation/NSPredicate.h
 index d0cb348c7..5b3ed81b2 100644
 --- a/Headers/Foundation/NSPredicate.h
@@ -142,6 +164,20 @@ index d0cb348c7..5b3ed81b2 100644
  @end
  
  @interface GS_GENERIC_CLASS(NSArray, ElementT) (NSPredicate)
+diff --git a/Headers/Foundation/NSURL.h b/Headers/Foundation/NSURL.h
+index 17952cd8f..ef166a7d2 100644
+--- a/Headers/Foundation/NSURL.h
++++ b/Headers/Foundation/NSURL.h
+@@ -70,7 +70,8 @@ enum
+  * objects, but NSURL provides a simplified API wrapping these objects.
+  */
+ GS_EXPORT_CLASS
+-@interface NSURL: NSObject <NSCoding, NSCopying, NSURLHandleClient>
++@interface NSURL: NSObject <NSCoding, NSSecureCoding, NSCopying,
++  NSURLHandleClient>
+ {
+ #if	GS_EXPOSE(NSURL)
+ @private
 diff --git a/Source/NSCoder.m b/Source/NSCoder.m
 index 1ec53130a..3ff7adb5d 100644
 --- a/Source/NSCoder.m
@@ -190,8 +226,24 @@ index f052561ab..d3c9354d9 100644
  - (void) encodeWithCoder: (NSCoder*)aCoder
  {
  }
+diff --git a/Source/NSOrderedSet.m b/Source/NSOrderedSet.m
+index aee7aba66..ecb98af04 100644
+--- a/Source/NSOrderedSet.m
++++ b/Source/NSOrderedSet.m
+@@ -119,6 +119,11 @@ - (Class) classForCoder
+   return NSOrderedSet_abstract_class;
+ }
+ 
+++ (BOOL) supportsSecureCoding
++{
++  return YES;
++}
++
+ // NSCoding
+ - (instancetype) initWithCoder: (NSCoder *)coder
+ {
 diff --git a/Source/NSPredicate.m b/Source/NSPredicate.m
-index c19daca4e..45153438d 100644
+index 1b1ccfa81..837492e4b 100644
 --- a/Source/NSPredicate.m
 +++ b/Source/NSPredicate.m
 @@ -38,6 +38,7 @@
@@ -298,7 +350,7 @@ index c19daca4e..45153438d 100644
  extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
  
  @interface GSPredicateScanner : NSScanner
-@@ -111,7 +192,7 @@ @interface GSNotCompoundPredicate : NSCompoundPredicate
+@@ -112,7 +193,7 @@ @interface GSNotCompoundPredicate : NSCompoundPredicate
   * OS X archives it, with a class for each family of operators.  It exists
   * for archiving alone and holds what the predicate holds.
   */
@@ -307,7 +359,7 @@ index c19daca4e..45153438d 100644
  {
    @public
    NSPredicateOperatorType	_type;
-@@ -558,6 +639,7 @@ - (NSPredicate *) predicateWithSubstitutionVariables: (NSDictionary *)variables
+@@ -555,6 +636,7 @@ - (NSPredicate *) predicateWithSubstitutionVariables: (NSDictionary *)variables
  - (BOOL) evaluateWithObject: (id)object
        substitutionVariables: (GS_GENERIC_CLASS(NSDictionary, NSString*, id)*)variables
  {
@@ -315,7 +367,7 @@ index c19daca4e..45153438d 100644
    return [[self predicateWithSubstitutionVariables: variables]
                                  evaluateWithObject: object];
  }
-@@ -580,6 +662,31 @@ - (id) initWithCoder: (NSCoder *) coder
+@@ -577,6 +659,31 @@ - (id) initWithCoder: (NSCoder *) coder
    return self;
  }
  
@@ -347,7 +399,7 @@ index c19daca4e..45153438d 100644
  #if OS_API_VERSION(MAC_OS_X_VERSION_10_6, GS_API_LATEST)
  + (NSPredicate*)predicateWithBlock: (GSBlockPredicateBlock)block
  {
-@@ -607,6 +714,7 @@ - (id) copyWithZone: (NSZone *)z
+@@ -604,6 +711,7 @@ - (id) copyWithZone: (NSZone *)z
  
  - (BOOL) evaluateWithObject: (id)object
  {
@@ -355,7 +407,7 @@ index c19daca4e..45153438d 100644
    return YES;
  }
  
-@@ -653,6 +761,7 @@ - (id) copyWithZone: (NSZone *)z
+@@ -650,6 +758,7 @@ - (id) copyWithZone: (NSZone *)z
  
  - (BOOL) evaluateWithObject: (id)object
  {
@@ -363,7 +415,7 @@ index c19daca4e..45153438d 100644
    return NO;
  }
  
-@@ -833,7 +942,8 @@ - (id) initWithCoder: (NSCoder *)coder
+@@ -830,7 +939,8 @@ - (id) initWithCoder: (NSCoder *)coder
      {
        type = (NSCompoundPredicateType)
  	[coder decodeIntForKey: @"NSCompoundPredicateType"];
@@ -373,7 +425,7 @@ index c19daca4e..45153438d 100644
      }
    else
      {
-@@ -847,6 +957,12 @@ - (id) initWithCoder: (NSCoder *)coder
+@@ -844,6 +954,12 @@ - (id) initWithCoder: (NSCoder *)coder
    return [self initWithType: type subpredicates: subs];
  }
  
@@ -386,7 +438,7 @@ index c19daca4e..45153438d 100644
  @end
  
  @implementation GSAndCompoundPredicate
-@@ -856,6 +972,7 @@ - (BOOL) evaluateWithObject: (id) object
+@@ -853,6 +969,7 @@ - (BOOL) evaluateWithObject: (id) object
    NSEnumerator	*e = [_subs objectEnumerator];
    NSPredicate	*p;
  
@@ -394,7 +446,7 @@ index c19daca4e..45153438d 100644
    while ((p = [e nextObject]) != nil)
      {
        if ([p evaluateWithObject: object] == NO)
-@@ -923,6 +1040,7 @@ - (BOOL) evaluateWithObject: (id)object
+@@ -920,6 +1037,7 @@ - (BOOL) evaluateWithObject: (id)object
    NSEnumerator	*e = [_subs objectEnumerator];
    NSPredicate	*p;
  
@@ -402,7 +454,7 @@ index c19daca4e..45153438d 100644
    while ((p = [e nextObject]) != nil)
      {
        if ([p evaluateWithObject: object] == YES)
-@@ -966,6 +1084,7 @@ - (BOOL) evaluateWithObject: (id)object
+@@ -963,6 +1081,7 @@ - (BOOL) evaluateWithObject: (id)object
  {
    NSPredicate *sub = [_subs objectAtIndex: 0];
  
@@ -410,7 +462,7 @@ index c19daca4e..45153438d 100644
    return ![sub evaluateWithObject: object];
  }
  
-@@ -986,6 +1105,11 @@ - (NSString *) predicateFormat
+@@ -983,6 +1102,11 @@ - (NSString *) predicateFormat
  
  @implementation GSPredicateOperator
  
@@ -422,7 +474,7 @@ index c19daca4e..45153438d 100644
  + (id) operatorForType: (NSPredicateOperatorType)type
  	      modifier: (NSComparisonPredicateModifier)modifier
  	       options: (NSUInteger)options
-@@ -1135,8 +1259,8 @@ - (id) initWithCoder: (NSCoder *)coder
+@@ -1132,8 +1256,8 @@ - (id) initWithCoder: (NSCoder *)coder
      }
    if ([coder containsValueForKey: @"NSSelectorName"])
      {
@@ -433,7 +485,7 @@ index c19daca4e..45153438d 100644
      }
  
    return self;
-@@ -1746,8 +1870,12 @@ - (BOOL) _evaluateLeftValue: (id)leftResult
+@@ -1750,8 +1874,12 @@ - (BOOL) _evaluateLeftValue: (id)leftResult
  
  - (BOOL) evaluateWithObject: (id)object
  {
@@ -448,7 +500,7 @@ index c19daca4e..45153438d 100644
  
    if (_modifier == NSDirectPredicateModifier)
      {
-@@ -1837,9 +1965,12 @@ - (id) initWithCoder: (NSCoder *)coder
+@@ -1841,9 +1969,12 @@ - (id) initWithCoder: (NSCoder *)coder
      {
        GSPredicateOperator	*op;
  
@@ -464,7 +516,7 @@ index c19daca4e..45153438d 100644
        if (NO == [op isKindOfClass: [GSPredicateOperator class]])
  	{
  	  DESTROY(self);
-@@ -1883,6 +2014,13 @@ - (id) initWithCoder: (NSCoder *)coder
+@@ -1887,6 +2018,13 @@ - (id) initWithCoder: (NSCoder *)coder
  			      options: options];
  }
  
@@ -478,7 +530,7 @@ index c19daca4e..45153438d 100644
  @end
  
  
-@@ -2364,6 +2502,31 @@ - (id) initWithCoder: (NSCoder *)coder
+@@ -2368,6 +2506,31 @@ - (id) initWithCoder: (NSCoder *)coder
    return nil;
  }
  
@@ -510,7 +562,7 @@ index c19daca4e..45153438d 100644
  - (id) _expressionWithSubstitutionVariables: (NSDictionary *)variables
  {
    [self subclassResponsibility: _cmd];
-@@ -2424,13 +2587,18 @@ - (id) initWithCoder: (NSCoder *)coder
+@@ -2428,13 +2591,18 @@ - (id) initWithCoder: (NSCoder *)coder
  	{
  	  NSString	*name;
  
@@ -531,7 +583,7 @@ index c19daca4e..45153438d 100644
  	}
      }
    else
-@@ -2510,6 +2678,7 @@ - (NSString *) description
+@@ -2514,6 +2682,7 @@ - (NSString *) description
  - (id) expressionValueWithObject: (id)object
  			 context: (NSMutableDictionary *)context
  {
@@ -539,7 +591,7 @@ index c19daca4e..45153438d 100644
    if ([_obj isKindOfClass: [NSArray class]])
      {
        NSUInteger	count = [(NSArray*)_obj count];
-@@ -2591,6 +2760,12 @@ - (id) initWithCoder: (NSCoder *)coder
+@@ -2595,6 +2764,12 @@ - (id) initWithCoder: (NSCoder *)coder
    return RETAIN([NSExpression expressionForEvaluatedObject]);
  }
  
@@ -552,7 +604,7 @@ index c19daca4e..45153438d 100644
  - (id) expressionValueWithObject: (id)object
  			 context: (NSMutableDictionary *)context
  {
-@@ -2635,7 +2810,8 @@ - (id) initWithCoder: (NSCoder *)coder
+@@ -2639,7 +2814,8 @@ - (id) initWithCoder: (NSCoder *)coder
      {
        if ([coder allowsKeyedCoding])
  	{
@@ -562,7 +614,7 @@ index c19daca4e..45153438d 100644
  	}
        else
  	{
-@@ -2667,6 +2843,7 @@ - (NSUInteger) hash
+@@ -2671,6 +2847,7 @@ - (NSUInteger) hash
  - (id) expressionValueWithObject: (id)object
  			 context: (NSMutableDictionary *)context
  {
@@ -570,7 +622,7 @@ index c19daca4e..45153438d 100644
    return [context objectForKey: _variable];
  }
  
-@@ -2755,10 +2932,12 @@ - (id) initWithCoder: (NSCoder *)coder
+@@ -2759,10 +2936,12 @@ - (id) initWithCoder: (NSCoder *)coder
  
    if ([coder allowsKeyedCoding])
      {
@@ -586,7 +638,7 @@ index c19daca4e..45153438d 100644
  
        if ([first isKindOfClass: [GSKeyPathSpecifierExpression class]])
  	{
-@@ -2766,7 +2945,8 @@ - (id) initWithCoder: (NSCoder *)coder
+@@ -2770,7 +2949,8 @@ - (id) initWithCoder: (NSCoder *)coder
  	}
        else if ([coder containsValueForKey: @"NSKeyPath"])
  	{
@@ -596,7 +648,7 @@ index c19daca4e..45153438d 100644
  	}
  
        /* A key path reached through something else - $source.author, which
-@@ -2815,6 +2995,7 @@ - (NSUInteger) hash
+@@ -2819,6 +2999,7 @@ - (NSUInteger) hash
  - (id) expressionValueWithObject: (id)object
  			 context: (NSMutableDictionary *)context
  {
@@ -604,7 +656,7 @@ index c19daca4e..45153438d 100644
    return [object valueForKeyPath: _keyPath];
  }
  
-@@ -2886,7 +3067,8 @@ - (id) initWithCoder: (NSCoder *)coder
+@@ -2890,7 +3071,8 @@ - (id) initWithCoder: (NSCoder *)coder
      {
        if ([coder allowsKeyedCoding])
  	{
@@ -614,7 +666,7 @@ index c19daca4e..45153438d 100644
  	}
        else
  	{
-@@ -2901,6 +3083,13 @@ - (id) initWithCoder: (NSCoder *)coder
+@@ -2905,6 +3087,13 @@ - (id) initWithCoder: (NSCoder *)coder
  
  @implementation GSBinaryExpression
  
@@ -628,7 +680,7 @@ index c19daca4e..45153438d 100644
  - (void) encodeWithCoder: (NSCoder *)coder
  {
    if ([coder allowsKeyedCoding])
-@@ -2927,8 +3116,10 @@ - (id) initWithCoder: (NSCoder *)coder
+@@ -2931,8 +3120,10 @@ - (id) initWithCoder: (NSCoder *)coder
  	[coder decodeIntForKey: @"NSExpressionType"]];
        if (self != nil)
  	{
@@ -641,7 +693,7 @@ index c19daca4e..45153438d 100644
  	}
      }
    else
-@@ -3036,6 +3227,7 @@ - (void) encodeWithCoder: (NSCoder *)coder
+@@ -3040,6 +3231,7 @@ - (void) encodeWithCoder: (NSCoder *)coder
  - (id) expressionValueWithObject: (id)object
                           context: (NSMutableDictionary *)context
  {
@@ -649,7 +701,7 @@ index c19daca4e..45153438d 100644
    object = [_left expressionValueWithObject: object context: context];
    return [_right expressionValueWithObject: object context: context];
  }
-@@ -3091,12 +3283,15 @@ - (NSString *) description
+@@ -3095,12 +3287,15 @@ - (NSString *) description
  - (id) expressionValueWithObject: (id)object
  			 context: (NSMutableDictionary *)context
  {
@@ -667,7 +719,7 @@ index c19daca4e..45153438d 100644
    CHECK_SETS;
      
    result = [NSMutableSet setWithSet: leftSet];
-@@ -3117,12 +3312,15 @@ - (NSString *) description
+@@ -3121,12 +3316,15 @@ - (NSString *) description
  - (id) expressionValueWithObject: (id)object
  			 context: (NSMutableDictionary *)context
  {
@@ -685,7 +737,7 @@ index c19daca4e..45153438d 100644
    CHECK_SETS;
    
    result = [NSMutableSet setWithSet: leftSet];
-@@ -3143,12 +3341,15 @@ - (NSString *) description
+@@ -3147,12 +3345,15 @@ - (NSString *) description
  - (id) expressionValueWithObject: (id)object
  			 context: (NSMutableDictionary *)context
  {
@@ -703,7 +755,7 @@ index c19daca4e..45153438d 100644
    CHECK_SETS;
    
    result = [NSMutableSet setWithSet: leftSet];
-@@ -3161,6 +3362,13 @@ - (id) expressionValueWithObject: (id)object
+@@ -3165,6 +3366,13 @@ - (id) expressionValueWithObject: (id)object
  
  @implementation GSSubqueryExpression
  
@@ -717,7 +769,7 @@ index c19daca4e..45153438d 100644
  - (void) encodeWithCoder: (NSCoder *)coder
  {
    if ([coder allowsKeyedCoding])
-@@ -3185,9 +3393,12 @@ - (id) initWithCoder: (NSCoder *)coder
+@@ -3189,9 +3397,12 @@ - (id) initWithCoder: (NSCoder *)coder
      {
        if ([coder allowsKeyedCoding])
  	{
@@ -733,7 +785,7 @@ index c19daca4e..45153438d 100644
  	}
        else
  	{
-@@ -3268,6 +3479,7 @@ - (id) expressionValueWithObject: (id)object
+@@ -3272,6 +3483,7 @@ - (id) expressionValueWithObject: (id)object
    id			collection;
    NSMutableArray	*result;
  
@@ -741,7 +793,7 @@ index c19daca4e..45153438d 100644
    collection = [_collection expressionValueWithObject: object context: context];
    if (nil == collection)
      {
-@@ -3320,6 +3532,12 @@ - (id) _expressionWithSubstitutionVariables: (NSDictionary *)variables
+@@ -3324,6 +3536,12 @@ - (id) _expressionWithSubstitutionVariables: (NSDictionary *)variables
  
  @implementation GSAggregateExpression
  
@@ -754,7 +806,7 @@ index c19daca4e..45153438d 100644
  - (void) encodeWithCoder: (NSCoder *)coder
  {
    if ([coder allowsKeyedCoding])
-@@ -3340,7 +3558,8 @@ - (id) initWithCoder: (NSCoder *)coder
+@@ -3344,7 +3562,8 @@ - (id) initWithCoder: (NSCoder *)coder
      {
        if ([coder allowsKeyedCoding])
  	{
@@ -764,7 +816,7 @@ index c19daca4e..45153438d 100644
  	}
        else
  	{
-@@ -3400,6 +3619,7 @@ - (id) expressionValueWithObject: (id)object
+@@ -3404,6 +3623,7 @@ - (id) expressionValueWithObject: (id)object
    NSMutableArray	*result = [NSMutableArray arrayWithCapacity:
  						    [_collection count]];
  
@@ -772,7 +824,7 @@ index c19daca4e..45153438d 100644
    GS_FOR_IN(NSExpression*, exp, _collection)
      {
        NSExpression *value;
-@@ -3415,6 +3635,12 @@ - (id) expressionValueWithObject: (id)object
+@@ -3419,6 +3639,12 @@ - (id) expressionValueWithObject: (id)object
  
  @implementation GSFunctionExpression
  
@@ -785,7 +837,7 @@ index c19daca4e..45153438d 100644
  - (NSArray *) arguments
  {
    return _args;
-@@ -3462,9 +3688,12 @@ - (id) initWithCoder: (NSCoder *)coder
+@@ -3466,9 +3692,12 @@ - (id) initWithCoder: (NSCoder *)coder
  
    if ([coder allowsKeyedCoding])
      {
@@ -801,7 +853,7 @@ index c19daca4e..45153438d 100644
      }
    else
      {
-@@ -3578,6 +3807,7 @@ - (id) expressionValueWithObject: (id)object
+@@ -3582,6 +3811,7 @@ - (id) expressionValueWithObject: (id)object
    NSMutableArray	*eargs = [NSMutableArray arrayWithCapacity: _argc];
    unsigned int i;
  
@@ -809,7 +861,7 @@ index c19daca4e..45153438d 100644
    for (i = 0; i < _argc; i++)
      {
        [eargs addObject: [[_args objectAtIndex: i] 
-@@ -3982,9 +4212,12 @@ - (id) initWithCoder: (NSCoder *)coder
+@@ -3986,9 +4216,12 @@ - (id) initWithCoder: (NSCoder *)coder
  
    if ([coder allowsKeyedCoding])
      {
@@ -825,7 +877,7 @@ index c19daca4e..45153438d 100644
      }
    else
      {
-@@ -4164,9 +4397,11 @@ - (id) initWithCoder: (NSCoder *)coder
+@@ -4168,9 +4401,11 @@ - (id) initWithCoder: (NSCoder *)coder
      }
    if ([coder allowsKeyedCoding])
      {
@@ -839,12 +891,106 @@ index c19daca4e..45153438d 100644
        _countOnly = [coder decodeBoolForKey: @"NSCountOnlyFlag"];
      }
    else
+diff --git a/Source/NSURL.m b/Source/NSURL.m
+index 0721d0aea..d942251a0 100644
+--- a/Source/NSURL.m
++++ b/Source/NSURL.m
+@@ -1467,6 +1467,11 @@ - (NSString*) description
+   return dscr;
+ }
+ 
+++ (BOOL) supportsSecureCoding
++{
++  return YES;
++}
++
+ - (void) encodeWithCoder: (NSCoder*)aCoder
+ {
+   if ([aCoder allowsKeyedCoding])
+@@ -1493,8 +1498,9 @@ - (id) initWithCoder: (NSCoder*)aCoder
+ 
+   if ([aCoder allowsKeyedCoding])
+     {
+-      base = [aCoder decodeObjectForKey: @"NS.base"];
+-      rel = [aCoder decodeObjectForKey: @"NS.relative"];
++      base = [aCoder decodeObjectOfClass: [NSURL class] forKey: @"NS.base"];
++      rel = [aCoder decodeObjectOfClass: [NSString class]
++				 forKey: @"NS.relative"];
+     }
+   else
+     {
+diff --git a/Tests/base/NSOrderedSet/secure.m b/Tests/base/NSOrderedSet/secure.m
+new file mode 100644
+index 000000000..56966faf7
+--- /dev/null
++++ b/Tests/base/NSOrderedSet/secure.m
+@@ -0,0 +1,60 @@
++#include <Foundation/NSAutoreleasePool.h>
++#include <Foundation/NSKeyedArchiver.h>
++#include <Foundation/NSOrderedSet.h>
++#include <Foundation/NSSet.h>
++#include <Foundation/NSString.h>
++#include <Foundation/NSUUID.h>
++#include "Testing.h"
++
++int main(int argc, char **argv)
++{
++  NSAutoreleasePool *arp = [NSAutoreleasePool new];
++  NSUUID *uuid = [[[NSUUID alloc] initWithUUIDString:
++    @"E621E1F8-C36C-495A-93FC-0C247A3E6E5F"] autorelease];
++  NSOrderedSet *set = [NSOrderedSet orderedSetWithObjects:
++    @"b", @"a", uuid, nil];
++  NSMutableOrderedSet *mutable = [NSMutableOrderedSet orderedSetWithSet:
++    [NSSet setWithObject: @"x"]];
++  NSData *coded;
++  NSSet *classes;
++  NSError *error = nil;
++  id decoded;
++
++  PASS([NSOrderedSet supportsSecureCoding],
++       "NSOrderedSet supports secure coding");
++  PASS([NSOrderedSet conformsToProtocol: @protocol(NSSecureCoding)],
++       "NSOrderedSet conforms to NSSecureCoding");
++
++  coded = [NSKeyedArchiver archivedDataWithRootObject: set
++                                requiringSecureCoding: YES
++                                                error: &error];
++  PASS(coded != nil && error == nil,
++       "an ordered set is archived with secure coding");
++
++  classes = [NSSet setWithObjects: [NSOrderedSet class], [NSString class],
++    [NSUUID class], nil];
++  decoded = [NSKeyedUnarchiver unarchivedObjectOfClasses: classes
++                                                fromData: coded
++                                                   error: &error];
++  PASS_EQUAL(decoded, set,
++             "an ordered set is unarchived with secure coding, in order");
++
++  decoded = [NSKeyedUnarchiver unarchivedObjectOfClasses:
++    [NSSet setWithObjects: [NSOrderedSet class], [NSString class], nil]
++                                                fromData: coded
++                                                   error: &error];
++  PASS(decoded == nil,
++       "an ordered set holding a class not allowed is not unarchived");
++
++  coded = [NSKeyedArchiver archivedDataWithRootObject: mutable
++                                requiringSecureCoding: YES
++                                                error: &error];
++  decoded = [NSKeyedUnarchiver unarchivedObjectOfClasses: classes
++                                                fromData: coded
++                                                   error: &error];
++  PASS_EQUAL(decoded, mutable,
++             "a mutable ordered set is unarchived with secure coding");
++
++  [arp release];
++  return 0;
++}
 diff --git a/Tests/base/NSPredicate/secureCoding.m b/Tests/base/NSPredicate/secureCoding.m
 new file mode 100644
-index 000000000..34d866653
+index 000000000..9e6030ae6
 --- /dev/null
 +++ b/Tests/base/NSPredicate/secureCoding.m
-@@ -0,0 +1,210 @@
+@@ -0,0 +1,227 @@
 +/* A predicate and an expression can be archived and read back with secure
 +   coding, as on OS X since 10.13, and one read that way does not evaluate
 +   until -allowEvaluation is sent to it.  The expectations are what Apple's
@@ -860,9 +1006,12 @@ index 000000000..34d866653
 +#import <Foundation/NSException.h>
 +#import <Foundation/NSExpression.h>
 +#import <Foundation/NSKeyedArchiver.h>
++#import <Foundation/NSOrderedSet.h>
 +#import <Foundation/NSPredicate.h>
 +#import <Foundation/NSSet.h>
 +#import <Foundation/NSString.h>
++#import <Foundation/NSURL.h>
++#import <Foundation/NSUUID.h>
 +#import <Foundation/NSValue.h>
 +#import "ObjectTesting.h"
 +
@@ -989,6 +1138,20 @@ index 000000000..34d866653
 +  PASS_EQUAL(securePredicate(p), p, "a set constant is read back")
 +  END_SET("NSPredicate secure coding round trip")
 +
++  START_SET("NSPredicate secure coding of constants read without being allowed")
++  p = [NSPredicate predicateWithFormat: @"tag IN %@",
++    [NSOrderedSet orderedSetWithObjects: @"a", @"b", nil]];
++  PASS_EQUAL(securePredicate(p), p, "an ordered set constant is read back")
++  p = [NSPredicate predicateWithFormat: @"home == %@",
++    [NSURL URLWithString: @"page.html"
++	   relativeToURL: [NSURL URLWithString: @"http://example.com/dir/"]]];
++  PASS_EQUAL(securePredicate(p), p, "a URL constant is read back")
++  p = [NSPredicate predicateWithFormat: @"key == %@",
++    AUTORELEASE([[NSUUID alloc] initWithUUIDString:
++      @"E621E1F8-C36C-495A-93FC-0C247A3E6E5F"])];
++  PASS_EQUAL(securePredicate(p), p, "a UUID constant is read back")
++  END_SET("NSPredicate secure coding of constants read without being allowed")
++
 +  START_SET("NSPredicate secure coding evaluation")
 +  p = [NSPredicate predicateWithFormat: @"age > 40 AND name BEGINSWITH 'A'"];
 +  back = securePredicate(p);
@@ -1051,6 +1214,56 @@ index 000000000..34d866653
 +    [NSSet setWithObjects: [NSPredicate class], [Thing class], nil]), p,
 +    "it is read when its class is allowed too")
 +  END_SET("NSPredicate secure coding of other classes")
++
++  [arp release];
++  return 0;
++}
+diff --git a/Tests/base/NSURL/secure.m b/Tests/base/NSURL/secure.m
+new file mode 100644
+index 000000000..1274b48a4
+--- /dev/null
++++ b/Tests/base/NSURL/secure.m
+@@ -0,0 +1,44 @@
++#include <Foundation/NSAutoreleasePool.h>
++#include <Foundation/NSKeyedArchiver.h>
++#include <Foundation/NSSet.h>
++#include <Foundation/NSString.h>
++#include <Foundation/NSURL.h>
++#include "Testing.h"
++
++int main(int argc, char **argv)
++{
++  NSAutoreleasePool *arp = [NSAutoreleasePool new];
++  NSURL *base = [NSURL URLWithString: @"http://example.com/dir/"];
++  NSURL *url = [NSURL URLWithString: @"page.html" relativeToURL: base];
++  NSData *coded;
++  NSError *error = nil;
++  id decoded;
++
++  PASS([NSURL supportsSecureCoding], "NSURL supports secure coding");
++  PASS([NSURL conformsToProtocol: @protocol(NSSecureCoding)],
++       "NSURL conforms to NSSecureCoding");
++
++  coded = [NSKeyedArchiver archivedDataWithRootObject: base
++                                requiringSecureCoding: YES
++                                                error: &error];
++  PASS(coded != nil && error == nil, "a URL is archived with secure coding");
++  decoded = [NSKeyedUnarchiver unarchivedObjectOfClass: [NSURL class]
++                                              fromData: coded
++                                                 error: &error];
++  PASS_EQUAL(decoded, base, "a URL is unarchived with secure coding");
++
++  coded = [NSKeyedArchiver archivedDataWithRootObject: url
++                                requiringSecureCoding: YES
++                                                error: &error];
++  decoded = [NSKeyedUnarchiver unarchivedObjectOfClass: [NSURL class]
++                                              fromData: coded
++                                                 error: &error];
++  PASS_EQUAL(decoded, url,
++             "a relative URL is unarchived with secure coding");
++  PASS_EQUAL([decoded baseURL], base, "and keeps its base");
++  PASS_EQUAL([decoded relativeString], @"page.html",
++             "and its relative part");
 +
 +  [arp release];
 +  return 0;
