@@ -12,7 +12,7 @@ works.
 
 ## Carried
 
-112 fixes.  "Used by" names who needs it; "(none: …)" means no other
+111 fixes.  "Used by" names who needs it; "(none: …)" means no other
 repository holds a copy of the patch, only this one.
 
 | Fix | Project | Test | Pull request | Used by |
@@ -21,8 +21,7 @@ repository holds a copy of the patch, only this one.
 | `block-imp-stride` | libobjc2 | test | not sent (libobjc2 takes no code written with LLMs) | (none: FreeCoreData's relationship setters use it from here) |
 | `arc4random-glibc` | libs-base | test | [#974](https://github.com/gnustep/libs-base/pull/974) | (none: every app built on the stack uses it from here, on glibc before 2.36 and on Windows; HomeRow's and UDCalc's shims are gone) |
 | `framework-dll-install-build-dir` | tools-make | none (NOTES.md has the reproduction) | not sent yet | (none: UDCodeKit's Windows install uses it from here) |
-| `collection-copy-is-shallow` | libs-base | test | [#975](https://github.com/gnustep/libs-base/pull/975) | (none: FreeCoreData uses it from here) |
-| `methodsignature-thread-race` | libs-base | test | not sent yet | (none: FreeCloudKit's server asks each signature once before it serves meanwhile) |
+| `methodsignature-thread-race` | libs-base | test | [#977](https://github.com/gnustep/libs-base/pull/977) | (none: FreeCloudKit's server asks each signature once before it serves meanwhile) |
 | `formatter-keyed-attributes` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
 | `keyed-archive-value-classes` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
 | `nsdateformatter-settings` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`) | (none: ORMKit's apps use it from here) |
@@ -192,6 +191,7 @@ repository holds a copy of the patch, only this one.
 | `nsbundle-windows-exe` | libs-base | [#964](https://github.com/gnustep/libs-base/pull/964) | merged as 4b3bda71d (2026-12-15) |
 | `bplist-collections-by-identity` | libs-base | [#948](https://github.com/gnustep/libs-base/pull/948) | merged as d9af1bf45 (2026-12-14) |
 | `bundle-load-and-return-error` | libs-base | [#811](https://github.com/gnustep/libs-base/pull/811) | merged as 4458f4925 (2026-10-09) |
+| `collection-copy-is-shallow` | libs-base | [#975](https://github.com/gnustep/libs-base/pull/975) | merged as 4ab35196a (2026-12-17) |
 | `compound-predicate-empty-format` | libs-base | [#928](https://github.com/gnustep/libs-base/pull/928) | merged as 0b7bde689 (2026-12-11) |
 | `copied-attribute-doc-leak` | libs-base | [#973](https://github.com/gnustep/libs-base/pull/973) | merged as 52d5de005 (2026-12-17) |
 | `constant-expression-copy` | libs-base | [#812](https://github.com/gnustep/libs-base/pull/812) | merged as a4453aaf9 (2026-10-09) |
