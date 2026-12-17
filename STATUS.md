@@ -97,7 +97,7 @@ repository holds a copy of the patch, only this one.
 | `cairo-window-surface-termination` | libs-back | test | not sent yet | (none: RDLKit will use it from here) |
 | `pasteboard-clear-contents` | libs-gui | test | not sent yet | (none: RDLKit will use it from here) |
 | `window-sheet-api` | libs-gui | test | not sent yet | (none: RDLKit will use it from here) |
-| `window-sheet-async` | libs-gui | test | not sent yet (after `window-sheet-api`) | (none: Logbook's sheets go on from here) |
+| `window-sheet-async` | libs-gui | test | not sent yet (after `window-sheet-api`) | (none: Logbook's and UDCode's sheets go on from here) |
 | `combobox-typed-value` | libs-gui | test | not sent yet | (none: Logbook's currency fields use it from here) |
 | `textfield-binding-nil-for-empty` | libs-gui | test | not sent yet | (none: Logbook's asset page uses it from here) |
 | `colorspace-srgb` | libs-gui | test | not sent yet | (none: RDLKit will use it from here) |
