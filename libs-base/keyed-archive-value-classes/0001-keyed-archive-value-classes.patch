@@ -1,4 +1,4 @@
-From c8510ae232af8f4d1d21338931621654db91939b Mon Sep 17 00:00:00 2001
+From 65a370fe44ce05356370b6da63416a75c329d43b Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Mon, 19 Oct 2026 17:14:08 +0000
 Subject: [PATCH] Keep locales, time zones, calendars and decimals in keyed
@@ -69,7 +69,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  create mode 100644 Tests/base/NSNumberFormatter/macosArchive.m
 
 diff --git a/Headers/Foundation/NSDecimalNumber.h b/Headers/Foundation/NSDecimalNumber.h
-index 715b73f..628fced 100644
+index 5d33afc55..08ab004c5 100644
 --- a/Headers/Foundation/NSDecimalNumber.h
 +++ b/Headers/Foundation/NSDecimalNumber.h
 @@ -119,7 +119,7 @@ extern "C" {
@@ -82,10 +82,10 @@ index 715b73f..628fced 100644
  #if	GS_EXPOSE(NSDecimalNumberHandler)
    NSRoundingMode _roundingMode;
 diff --git a/Source/NSCalendar.m b/Source/NSCalendar.m
-index 6c3d6be..7140268 100644
+index 6c3d6bea4..714026883 100644
 --- a/Source/NSCalendar.m
 +++ b/Source/NSCalendar.m
-@@ -1186,6 +1186,16 @@ yearForWeekOfYear: (NSInteger*)yearValuePointer
+@@ -1186,6 +1186,16 @@ - (void) getEra: (NSInteger*)eraValuePointer
  
  - (void) encodeWithCoder: (NSCoder*)encoder
  {
@@ -102,7 +102,7 @@ index 6c3d6be..7140268 100644
    [encoder encodeObject: my->identifier];
    [encoder encodeObject: my->localeID];
    [encoder encodeObject: my->tz];
-@@ -1193,8 +1203,35 @@ yearForWeekOfYear: (NSInteger*)yearValuePointer
+@@ -1193,8 +1203,35 @@ - (void) encodeWithCoder: (NSCoder*)encoder
  
  - (id) initWithCoder: (NSCoder*)decoder
  {
@@ -141,7 +141,7 @@ index 6c3d6be..7140268 100644
      {
        [self _setLocaleIdentifier: [decoder decodeObject]];
 diff --git a/Source/NSDecimalNumber.m b/Source/NSDecimalNumber.m
-index d840232..00e2777 100644
+index d84023228..00e277759 100644
 --- a/Source/NSDecimalNumber.m
 +++ b/Source/NSDecimalNumber.m
 @@ -51,6 +51,101 @@
@@ -246,7 +246,7 @@ index d840232..00e2777 100644
  @implementation NSDecimalNumberHandler
  
  + (id) defaultDecimalNumberHandler
-@@ -150,6 +245,79 @@ static NSDecimalNumberHandler *handler;
+@@ -150,6 +245,79 @@ - (short) scale
    return _scale;
  }
  
@@ -326,7 +326,7 @@ index d840232..00e2777 100644
  @end
  
  
-@@ -983,13 +1151,82 @@ static NSDecimalNumber *one;
+@@ -983,13 +1151,82 @@ - (void) encodeWithCoder: (NSCoder*)coder
  {
    NSString	*s = [self descriptionWithLocale: nil];
  
@@ -411,10 +411,10 @@ index d840232..00e2777 100644
  }
  
 diff --git a/Source/NSKeyedUnarchiver.m b/Source/NSKeyedUnarchiver.m
-index b09e3f8..b169c15 100644
+index 3fc62ef88..74b1d93cc 100644
 --- a/Source/NSKeyedUnarchiver.m
 +++ b/Source/NSKeyedUnarchiver.m
-@@ -262,6 +262,16 @@ GSNSErrorFromUnarchiverException(NSException *exception)
+@@ -262,6 +262,16 @@ - (id) _decodeObject: (unsigned)index
  	  if (c == nil)
  	    {
  	      c = NSClassFromString(classname);
@@ -432,10 +432,10 @@ index b09e3f8..b169c15 100644
  		{
  		  c = [_delegate unarchiver: self
 diff --git a/Source/NSLocale.m b/Source/NSLocale.m
-index c46ef2c..01ff758 100644
+index 3deb782a8..458b6ef63 100644
 --- a/Source/NSLocale.m
 +++ b/Source/NSLocale.m
-@@ -887,13 +887,28 @@ static NSRecursiveLock *classLock = nil;
+@@ -908,13 +908,28 @@ - (void) dealloc
  
  - (void) encodeWithCoder: (NSCoder*)encoder
  {
@@ -467,10 +467,10 @@ index c46ef2c..01ff758 100644
  }
  
 diff --git a/Source/NSTimeZone.m b/Source/NSTimeZone.m
-index 627aee5..d020b40 100644
+index bfe46c269..f27d66515 100644
 --- a/Source/NSTimeZone.m
 +++ b/Source/NSTimeZone.m
-@@ -669,7 +669,14 @@ static int		uninitialisedOffset = 100000;
+@@ -717,7 +717,14 @@ - (void) dealloc
  
  - (void) encodeWithCoder: (NSCoder*)aCoder
  {
@@ -486,7 +486,7 @@ index 627aee5..d020b40 100644
  }
  
  - (id) initWithOffset: (NSInteger)anOffset name: (NSString*)aName
-@@ -2146,7 +2153,15 @@ localZoneString, [zone name], sign, s/3600, (s/60)%60);
+@@ -2244,7 +2251,15 @@ - (NSString*) description
  
  - (void) encodeWithCoder: (NSCoder*)aCoder
  {
@@ -503,7 +503,7 @@ index 627aee5..d020b40 100644
  }
  
  - (NSUInteger) hash
-@@ -2165,9 +2180,16 @@ localZoneString, [zone name], sign, s/3600, (s/60)%60);
+@@ -2263,9 +2278,16 @@ - (id) init
  
  - (id) initWithCoder: (NSCoder*)aDecoder
  {
@@ -524,7 +524,7 @@ index 627aee5..d020b40 100644
  }
 diff --git a/Tests/base/NSDateFormatter/macos-dateformatter.plist b/Tests/base/NSDateFormatter/macos-dateformatter.plist
 new file mode 100644
-index 0000000..c3aafdf
+index 000000000..c3aafdf00
 --- /dev/null
 +++ b/Tests/base/NSDateFormatter/macos-dateformatter.plist
 @@ -0,0 +1,340 @@
@@ -870,7 +870,7 @@ index 0000000..c3aafdf
 +</plist>
 diff --git a/Tests/base/NSDateFormatter/macosArchive.m b/Tests/base/NSDateFormatter/macosArchive.m
 new file mode 100644
-index 0000000..80e3174
+index 000000000..80e3174cc
 --- /dev/null
 +++ b/Tests/base/NSDateFormatter/macosArchive.m
 @@ -0,0 +1,36 @@
@@ -912,7 +912,7 @@ index 0000000..80e3174
 +}
 diff --git a/Tests/base/NSKeyedArchiver/macos-calendar.plist b/Tests/base/NSKeyedArchiver/macos-calendar.plist
 new file mode 100644
-index 0000000..fe45db7
+index 000000000..fe45db78d
 --- /dev/null
 +++ b/Tests/base/NSKeyedArchiver/macos-calendar.plist
 @@ -0,0 +1,116 @@
@@ -1034,7 +1034,7 @@ index 0000000..fe45db7
 +</plist>
 diff --git a/Tests/base/NSKeyedArchiver/macos-decimals.plist b/Tests/base/NSKeyedArchiver/macos-decimals.plist
 new file mode 100644
-index 0000000..00b0374
+index 000000000..00b03748a
 --- /dev/null
 +++ b/Tests/base/NSKeyedArchiver/macos-decimals.plist
 @@ -0,0 +1,178 @@
@@ -1218,7 +1218,7 @@ index 0000000..00b0374
 +</plist>
 diff --git a/Tests/base/NSKeyedArchiver/macos-handler.plist b/Tests/base/NSKeyedArchiver/macos-handler.plist
 new file mode 100644
-index 0000000..2930659
+index 000000000..2930659eb
 --- /dev/null
 +++ b/Tests/base/NSKeyedArchiver/macos-handler.plist
 @@ -0,0 +1,46 @@
@@ -1270,7 +1270,7 @@ index 0000000..2930659
 +</plist>
 diff --git a/Tests/base/NSKeyedArchiver/macos-locale.plist b/Tests/base/NSKeyedArchiver/macos-locale.plist
 new file mode 100644
-index 0000000..41b55f5
+index 000000000..41b55f5f3
 --- /dev/null
 +++ b/Tests/base/NSKeyedArchiver/macos-locale.plist
 @@ -0,0 +1,44 @@
@@ -1320,7 +1320,7 @@ index 0000000..41b55f5
 +</plist>
 diff --git a/Tests/base/NSKeyedArchiver/macos-timezone.plist b/Tests/base/NSKeyedArchiver/macos-timezone.plist
 new file mode 100644
-index 0000000..6813ef9
+index 000000000..6813ef9c6
 --- /dev/null
 +++ b/Tests/base/NSKeyedArchiver/macos-timezone.plist
 @@ -0,0 +1,117 @@
@@ -1443,7 +1443,7 @@ index 0000000..6813ef9
 +</plist>
 diff --git a/Tests/base/NSKeyedArchiver/macosValueClasses.m b/Tests/base/NSKeyedArchiver/macosValueClasses.m
 new file mode 100644
-index 0000000..fb691ea
+index 000000000..fb691ea03
 --- /dev/null
 +++ b/Tests/base/NSKeyedArchiver/macosValueClasses.m
 @@ -0,0 +1,147 @@
@@ -1596,7 +1596,7 @@ index 0000000..fb691ea
 +}
 diff --git a/Tests/base/NSNumberFormatter/macos-numberformatter.plist b/Tests/base/NSNumberFormatter/macos-numberformatter.plist
 new file mode 100644
-index 0000000..ce598ff
+index 000000000..ce598ff6c
 --- /dev/null
 +++ b/Tests/base/NSNumberFormatter/macos-numberformatter.plist
 @@ -0,0 +1,392 @@
@@ -1994,7 +1994,7 @@ index 0000000..ce598ff
 +</plist>
 diff --git a/Tests/base/NSNumberFormatter/macosArchive.m b/Tests/base/NSNumberFormatter/macosArchive.m
 new file mode 100644
-index 0000000..6b72204
+index 000000000..6b7220421
 --- /dev/null
 +++ b/Tests/base/NSNumberFormatter/macosArchive.m
 @@ -0,0 +1,43 @@
@@ -2042,5 +2042,5 @@ index 0000000..6b72204
 +  return 0;
 +}
 -- 
-2.43.0
+2.50.1 (Apple Git-155)
 
