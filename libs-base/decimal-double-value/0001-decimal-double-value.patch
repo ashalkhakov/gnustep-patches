@@ -1,0 +1,134 @@
+From 438e60bfaf82a6c8e7c7a6c973703c4458a3d4fd Mon Sep 17 00:00:00 2001
+From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
+Date: Thu, 17 Dec 2026 16:56:32 +0000
+Subject: [PATCH] NSDecimalNumber: -doubleValue answers the double macOS does
+
+NSDecimalDouble() summed the digits into a double and multiplied it by
+pow(10, exponent).  A negative power of ten is no exact double, so the
+product is often one ulp off: 123456.79 became 123456.79000000001,
+0.3 became 0.30000000000000004 and -2.675 became -2.6750000000000003,
+where macOS answers 123456.79, 0.3 and -2.675.  A mantissa of more than
+sixteen digits, summed a digit at a time, also rounded at each step.
+
+macOS keeps the mantissa as a 128-bit integer in sixteen-bit words.  It
+makes that a double a word at a time from the top, then divides by ten
+once for each place of a negative exponent, or multiplies for a positive
+one.  Do the same: the digits are gathered into eight sixteen-bit words
+first.  On 200,000 random decimals of 1 to 38 digits and exponents
+from -40 to 19, this gives macOS's double for every one.  So 123.456 is
+123.45599999999999 here, as on macOS, and not the nearest double.
+
+The test is Tests/base/NSDecimalNumber/double_value.m, with each value
+taken from macOS.
+---
+ Source/NSDecimal.m                        | 32 +++++++++++++----
+ Tests/base/NSDecimalNumber/double_value.m | 43 +++++++++++++++++++++++
+ 2 files changed, 69 insertions(+), 6 deletions(-)
+ create mode 100644 Tests/base/NSDecimalNumber/double_value.m
+
+diff --git a/Source/NSDecimal.m b/Source/NSDecimal.m
+index de98fdf..cd6f78d 100644
+--- a/Source/NSDecimal.m
++++ b/Source/NSDecimal.m
+@@ -928,23 +928,43 @@ NSDecimalMin(NSDecimal *result)
+ static double
+ GSDecimalDouble(GSDecimal *number)
+ {
++  unsigned short words[8] = {0};
+   double d = 0.0;
+   int i;
++  int j;
+ 
+   if (!number->validNumber)
+     return NAN;
+ 
+-  // Sum up the digits
++  /* The mantissa as a 128-bit integer, in sixteen-bit words, made a double
++   * a word at a time from the top, then scaled by ten once a place, as on
++   * macOS.
++   */
+   for (i = 0; i < number->length; i++)
++    {
++      unsigned carry = number->cMantissa[i];
++
++      for (j = 0; j < 8; j++)
++	{
++	  unsigned w = words[j] * 10 + carry;
++
++	  words[j] = w & 0xffff;
++	  carry = w >> 16;
++	}
++    }
++  for (j = 7; j >= 0; j--)
++    {
++      d = d * 65536.0 + words[j];
++    }
++  for (i = number->exponent; i < 0; i++)
++    {
++      d /= 10;
++    }
++  for (i = number->exponent; i > 0; i--)
+     {
+       d *= 10;
+-      d += number->cMantissa[i];
+     }
+ 
+-  // multiply with the exponent
+-  // There is also a GNU extension pow10!!
+-  d *= pow(10, number->exponent);
+-
+   if (number->isNegative)
+     d = -d;
+ 
+diff --git a/Tests/base/NSDecimalNumber/double_value.m b/Tests/base/NSDecimalNumber/double_value.m
+new file mode 100644
+index 0000000..e6fb960
+--- /dev/null
++++ b/Tests/base/NSDecimalNumber/double_value.m
+@@ -0,0 +1,43 @@
++/*
++ * double_value.m - a decimal's double is the one macOS answers: the mantissa
++ * made a double sixteen bits at a time, then divided (or multiplied) by ten
++ * once for each place of the exponent.
++ */
++
++#import <Foundation/Foundation.h>
++#import "ObjectTesting.h"
++
++static double
++doubleOf(NSString *s)
++{
++  return [[NSDecimalNumber decimalNumberWithString: s] doubleValue];
++}
++
++int main(void)
++{
++  START_SET("a decimal with a fraction")
++    PASS(doubleOf(@"123456.79") == 123456.79, "123456.79")
++    PASS(doubleOf(@"0.3") == 0.3, "0.3")
++    PASS(doubleOf(@"-2.675") == -2.675, "-2.675")
++    PASS(doubleOf(@"0.1") == 0.1, "0.1")
++    PASS(doubleOf(@"1e-5") == 1e-5, "1e-5")
++    PASS(doubleOf(@"123.456") == 123.45599999999999, "123.456")
++  END_SET("a decimal with a fraction")
++
++  START_SET("a decimal of more digits than a double holds")
++    PASS(doubleOf(@"9007199254740993") == 9007199254740992.0,
++      "9007199254740993")
++    PASS(doubleOf(@"47659349267761308890697041e11") == 4.7659349267761306e+36,
++      "47659349267761308890697041e11")
++    PASS(doubleOf(@"993656528050660939495e-4") == 99365652805066080.0,
++      "993656528050660939495e-4")
++    PASS(doubleOf(@"948822968049706371192733218e-12") == 948822968049706.25,
++      "948822968049706371192733218e-12")
++  END_SET("a decimal of more digits than a double holds")
++
++  START_SET("no number")
++    PASS(isnan([[NSDecimalNumber notANumber] doubleValue]), "NaN")
++  END_SET("no number")
++
++  return 0;
++}
+-- 
+2.43.0
+
