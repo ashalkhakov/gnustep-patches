@@ -12,7 +12,7 @@ works.
 
 ## Carried
 
-114 fixes.  "Used by" names who needs it; "(none: …)" means no other
+115 fixes.  "Used by" names who needs it; "(none: …)" means no other
 repository holds a copy of the patch, only this one.
 
 | Fix | Project | Test | Pull request | Used by |
@@ -130,11 +130,8 @@ repository holds a copy of the patch, only this one.
 | `open-panel-sheet` | plugins-themes-WinUXTheme | none (`openpanel-sheet.m` is the reproduction) | not sent yet | (none: every Windows app on the stack uses it from here) |
 | `plist-real-precision` | libs-base | test | not sent yet | (none: ORMKit for Cappuccino's oracle uses it from here) |
 | `decimal-from-double` | libs-base | test | not sent yet | (none: ORMKit's arithmetic on decimals and doubles uses it from here) |
-<<<<<<< HEAD
 | `decimal-double-value` | libs-base | test | not sent yet | (none: ORMKit's arithmetic on decimals and doubles uses it from here) |
-=======
 | `decimal-divide-precision` | libs-base | test | not sent yet | (none: ORMKit's arithmetic on decimals uses it from here) |
->>>>>>> 94f5354 (libs-base: decimal-divide-precision, a quotient keeps NSDecimalMaxDigit digits)
 
 ## Sending
 
