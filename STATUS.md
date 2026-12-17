@@ -24,7 +24,7 @@ repository holds a copy of the patch, only this one.
 | `methodsignature-thread-race` | libs-base | test | [#977](https://github.com/gnustep/libs-base/pull/977) | (none: FreeCloudKit's server asks each signature once before it serves meanwhile) |
 | `formatter-keyed-attributes` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
 | `keyed-archive-value-classes` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`) | (none: ORMKit's apps use it from here) |
-| `nsdateformatter-settings` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`) | (none: ORMKit's apps use it from here) |
+| `nsdateformatter-settings` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`); held: rfm's check in Tests/base/NSDateFormatter/general.m (#593) has a default formatter parse "24:00:00", which macOS's strict default refuses; to be asked first | (none: ORMKit's apps use it from here) |
 | `nsnumberformatter-settings` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`) | (none: ORMKit's apps use it from here) |
 | `nsdate-tagged-roundtrip` | libs-base | test | not sent yet | (none: ORMKit uses it from here) |
 | `nsdate-equal-hash` | libs-base | test | [#978](https://github.com/gnustep/libs-base/pull/978) | (none: ORMKit uses it from here) |
