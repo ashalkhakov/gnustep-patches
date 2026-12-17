@@ -1,4 +1,4 @@
-From 7dd4b1c07addc88dda5d46bcefa4dceb51e794ed Mon Sep 17 00:00:00 2001
+From 55a48f1525c4b2e27cb26f2eed408b38221faa8d Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Tue, 20 Oct 2026 11:18:50 +0500
 Subject: [PATCH] NSCalendarDate: break up dates before the year 1 and in
@@ -44,19 +44,20 @@ NSCalendarDate's.
 
 Tests/base/NSCalendarDate/distantYears.m checks dates before the year
 1 and in distant years against what macOS 15 gives, and the parts,
-weekdays and days of the year of 1 March in six years from 1 to -1168;
-before this change it did not return (it stops itself after 60
-seconds).
+weekdays and days of the year of 1 March in six years from 1 to -1168.
+Without the change it does not return (it stops itself after 60
+seconds where there is alarm()); with it its 35 checks pass, and so
+do the NSCalendarDate and NSDate tests.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Patch done with help of AI.
 ---
- Source/NSCalendarDate.m                  |  99 +++++++++++++++-------
- Tests/base/NSCalendarDate/distantYears.m | 101 +++++++++++++++++++++++
- 2 files changed, 169 insertions(+), 31 deletions(-)
+ Source/NSCalendarDate.m                  |  99 ++++++++++++++-------
+ Tests/base/NSCalendarDate/distantYears.m | 105 +++++++++++++++++++++++
+ 2 files changed, 173 insertions(+), 31 deletions(-)
  create mode 100644 Tests/base/NSCalendarDate/distantYears.m
 
 diff --git a/Source/NSCalendarDate.m b/Source/NSCalendarDate.m
-index cb51b6c4c..ca1104b8c 100644
+index d081d07bb..bd42abedd 100644
 --- a/Source/NSCalendarDate.m
 +++ b/Source/NSCalendarDate.m
 @@ -152,7 +152,7 @@ @interface	GSAbsTimeZone : NSObject	// Help the compiler
@@ -210,7 +211,7 @@ index cb51b6c4c..ca1104b8c 100644
  
    // Calculate year, month, and day
    gregorianDateFromAbsolute(dayOfEra, day, month, year);
-@@ -2051,7 +2088,7 @@ - (void) _format: (NSString*)fmt
+@@ -2059,7 +2096,7 @@ - (void) _format: (NSString*)fmt
  		      {
  			// no format width specified; supply default
  			fldfmt[fmtlen++] = '0';
@@ -221,16 +222,18 @@ index cb51b6c4c..ca1104b8c 100644
  		else
 diff --git a/Tests/base/NSCalendarDate/distantYears.m b/Tests/base/NSCalendarDate/distantYears.m
 new file mode 100644
-index 000000000..2d56b7c19
+index 000000000..502335216
 --- /dev/null
 +++ b/Tests/base/NSCalendarDate/distantYears.m
-@@ -0,0 +1,101 @@
+@@ -0,0 +1,105 @@
 +#import "ObjectTesting.h"
 +#import <Foundation/NSAutoreleasePool.h>
 +#import <Foundation/NSCalendarDate.h>
 +#import <Foundation/NSTimeZone.h>
 +#include <math.h>
++#if !defined(_WIN32)
 +#include <unistd.h>
++#endif
 +
 +static NSTimeZone	*gmt;
 +
@@ -262,7 +265,9 @@ index 000000000..2d56b7c19
 +  unsigned		i;
 +
 +  /* Before years could be negative this did not return. */
++#if !defined(_WIN32)
 +  alarm(60);
++#endif
 +  gmt = [NSTimeZone timeZoneForSecondsFromGMT: 0];
 +
 +  START_SET("dates before the year 1")
