@@ -12,7 +12,7 @@ works.
 
 ## Carried
 
-115 fixes.  "Used by" names who needs it; "(none: …)" means no other
+113 fixes.  "Used by" names who needs it; "(none: …)" means no other
 repository holds a copy of the patch, only this one.
 
 | Fix | Project | Test | Pull request | Used by |
@@ -21,14 +21,12 @@ repository holds a copy of the patch, only this one.
 | `block-imp-stride` | libobjc2 | test | not sent (libobjc2 takes no code written with LLMs) | (none: FreeCoreData's relationship setters use it from here) |
 | `arc4random-glibc` | libs-base | test | [#974](https://github.com/gnustep/libs-base/pull/974) closed unmerged: not for upstream; our use of it needs another approach | (none: every app built on the stack uses it from here, on glibc before 2.36 and on Windows; HomeRow's and UDCalc's shims are gone) |
 | `framework-dll-install-build-dir` | tools-make | none (NOTES.md has the reproduction) | not sent yet | (none: UDCodeKit's Windows install uses it from here) |
-| `methodsignature-thread-race` | libs-base | test | [#977](https://github.com/gnustep/libs-base/pull/977) | (none: FreeCloudKit's server asks each signature once before it serves meanwhile) |
 | `formatter-keyed-attributes` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
 | `keyed-archive-value-classes` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`) | (none: ORMKit's apps use it from here) |
 | `nsdateformatter-settings` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`); held: rfm's check in Tests/base/NSDateFormatter/general.m (#593) has a default formatter parse "24:00:00", which macOS's strict default refuses; to be asked first. Also open: on Windows (ICU 78.3) a lenient "MM" parse of "13" gives 2001-01-01 00:00:02, with or without it; ICU alone gives 00:00:00 | (none: ORMKit's apps use it from here) |
 | `nsnumberformatter-settings` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`) | (none: ORMKit's apps use it from here) |
 | `nsdate-tagged-roundtrip` | libs-base | test | not sent yet | (none: ORMKit uses it from here) |
-| `nsdate-equal-hash` | libs-base | test | [#978](https://github.com/gnustep/libs-base/pull/978) | (none: ORMKit uses it from here) |
-| `calendardate-distant-years` | libs-base | test | not sent yet | (none: ORMKit uses it from here) |
+| `calendardate-distant-years` | libs-base | test | [#980](https://github.com/gnustep/libs-base/pull/980) | (none: ORMKit uses it from here) |
 | `nscalendar-modern-api` | libs-base | test | not sent yet | (none: LogBook uses it from here) |
 | `popover-placement` | libs-gui | test | not sent yet | (none: UDCodeKit places its own child windows meanwhile) |
 | `arraycontroller-arrange-eagerly` | libs-gui | test | not sent yet | (none: Logbook's LBEntityController will drop its workaround) |
@@ -213,9 +211,11 @@ repository holds a copy of the patch, only this one.
 | `keyedarchiver-secure-coding` | libs-base | [#817](https://github.com/gnustep/libs-base/pull/817) | merged as d357cab9b (2026-10-09) |
 | `keyedunarchiver-non-archive` | libs-base | [#818](https://github.com/gnustep/libs-base/pull/818) | merged as b7795023c (2026-10-09) |
 | `locale-currency-name` | libs-base | [#936](https://github.com/gnustep/libs-base/pull/936) | merged as c70625fff (2026-12-12) |
+| `methodsignature-thread-race` | libs-base | [#977](https://github.com/gnustep/libs-base/pull/977) | merged as ecd5e54fb (2026-12-17) |
 | `nonretained-value-identity` | libs-base | [#923](https://github.com/gnustep/libs-base/pull/923) | merged as f0bfe58a8 (2026-12-09) |
 | `notificationqueue-unregister` | libs-base | not sent | fixed upstream independently, 649b3efbd ([#933](https://github.com/gnustep/libs-base/pull/933)) |
 | `nsbundle-library-major-version` | libs-base | [#945](https://github.com/gnustep/libs-base/pull/945) | closed; rfm rewrote it with our test, d820bd397 (2026-12-14) |
+| `nsdate-equal-hash` | libs-base | [#978](https://github.com/gnustep/libs-base/pull/978) | merged as 0c90017db (2026-12-17) |
 | `nsdate-small-date-tag` | libs-base | [#937](https://github.com/gnustep/libs-base/pull/937) | closed; rfm made the same change, d680f0b73 (2026-12-12) |
 | `nstask-windows-gui-shown` | libs-base | [#965](https://github.com/gnustep/libs-base/pull/965) | merged as c2c2abdf5 (2026-12-16) |
 | `nsxml-default-namespace-descendants` | libs-base | [#819](https://github.com/gnustep/libs-base/pull/819) | merged as bd71b3b28 (2026-10-10) |
