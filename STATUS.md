@@ -12,7 +12,7 @@ works.
 
 ## Carried
 
-114 fixes.  "Used by" names who needs it; "(none: …)" means no other
+113 fixes.  "Used by" names who needs it; "(none: …)" means no other
 repository holds a copy of the patch, only this one.
 
 | Fix | Project | Test | Pull request | Used by |
@@ -20,8 +20,7 @@ repository holds a copy of the patch, only this one.
 | `autoreleased-return-value` | libobjc2 | test | [#426](https://github.com/gnustep/libobjc2/pull/426) closed unmerged | (none: ODataStore works around it) |
 | `block-imp-stride` | libobjc2 | test | not sent (libobjc2 takes no code written with LLMs) | (none: FreeCoreData's relationship setters use it from here) |
 | `predicate-secure-coding` | libs-base | test | [#969](https://github.com/gnustep/libs-base/pull/969) (issue [#766](https://github.com/gnustep/libs-base/issues/766)) | (none: FreeCoreData will use it from here) |
-| `subquery-of-nil` | libs-base | test | [#972](https://github.com/gnustep/libs-base/pull/972) | (none: FreeCoreData uses it from here) |
-| `arc4random-glibc` | libs-base | test | not sent yet | (none: every app built on the stack uses it from here, on glibc before 2.36 and on Windows; HomeRow's and UDCalc's shims are gone) |
+| `arc4random-glibc` | libs-base | test | [#974](https://github.com/gnustep/libs-base/pull/974) | (none: every app built on the stack uses it from here, on glibc before 2.36 and on Windows; HomeRow's and UDCalc's shims are gone) |
 | `framework-dll-install-build-dir` | tools-make | none (NOTES.md has the reproduction) | not sent yet | (none: UDCodeKit's Windows install uses it from here) |
 | `collection-copy-is-shallow` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
 | `methodsignature-thread-race` | libs-base | test | not sent yet | (none: FreeCloudKit's server asks each signature once before it serves meanwhile) |
@@ -236,6 +235,7 @@ repository holds a copy of the patch, only this one.
 | `selector-and-fetch-expressions` | libs-base | [#843](https://github.com/gnustep/libs-base/pull/843) | merged as a588655c9 (2026-10-13) |
 | `sortdescriptor-nil-first` | libs-base | [#831](https://github.com/gnustep/libs-base/pull/831) | merged as 29a6a7645 (2026-10-09) |
 | `string-diacritic-insensitive-search` | libs-base | [#832](https://github.com/gnustep/libs-base/pull/832) | merged as 2f74d2edd (2026-10-10) |
+| `subquery-of-nil` | libs-base | [#972](https://github.com/gnustep/libs-base/pull/972) | merged as f864e10d6 (2026-12-17) |
 | `thread-exit-after-atexit` | libs-base | [#947](https://github.com/gnustep/libs-base/pull/947) | merged as c76cb0304 (2026-12-14) |
 | `url-path-without-authority` | libs-base | [#950](https://github.com/gnustep/libs-base/pull/950) | merged as d6f982ad6 (2026-12-15) |
 | `urlprotocol-multipart-body` | libs-base | [#833](https://github.com/gnustep/libs-base/pull/833) | merged as 2f1bf1861 (2026-10-07) |

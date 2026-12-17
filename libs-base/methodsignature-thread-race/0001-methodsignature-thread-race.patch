@@ -1,4 +1,4 @@
-From f5ff6e6ba28d717c4df0332a43c7639359b180b7 Mon Sep 17 00:00:00 2001
+From 49e5432d58234bb1ff762c56cacc5cce039ad4b8 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Tue, 15 Dec 2026 19:32:30 +0500
 Subject: [PATCH] A method signature shared by threads is never seen half
@@ -15,7 +15,12 @@ crashed, or cifframe.m raised "Unknown type in sig".
 compare and exchange.  A thread that finds another was first frees its
 own table and uses that one.  The accessors read _info with an acquire.
 
-Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+The test has 4 threads ask together, 2000 times, for the arguments of
+a signature none has asked for before: without the change it crashes
+or aborts; with it it passes, and so do the NSMethodSignature and
+NSInvocation tests.
+
+Patch done with help of AI.
 ---
  Source/NSMethodSignature.m             | 25 ++++++--
  Tests/base/NSMethodSignature/threads.m | 84 ++++++++++++++++++++++++++
