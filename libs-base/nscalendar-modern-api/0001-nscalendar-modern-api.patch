@@ -1,4 +1,4 @@
-From 8f4e51e853d055c4b1106fd8b8b0fd4ae4b76faa Mon Sep 17 00:00:00 2001
+From 0997127040213ef8109cf4b0e857637311df9303 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Tue, 20 Oct 2026 12:15:15 +0500
 Subject: [PATCH] NSCalendar: implement the 10.9 API
@@ -86,22 +86,23 @@ ordinality, identifiers, NSDateComponents validity and equality) and
 nextDate.m (139 searches through daylight saving gaps and repeats, short
 months and leap days, forwards and backwards, with every matching
 option, and the enumeration, -dateBySetting... and -date:matches...
-methods).  Without this change they fail; with it the 503 new tests and
-the existing NSCalendar, NSCalendarDate, NSDateComponents, NSDate,
-NSDateFormatter, NSLocale, NSTimeZone and NSKeyedArchiver tests pass.
+methods; the enumeration checks need blocks, so a compiler without them
+leaves them out).  Without this change features-10-9.m does not compile
+and nextDate.m's searches fail; with it they pass, and so do the
+NSCalendar, NSCalendarDate and NSDate tests.
 
 Not done: the calendar's symbol properties (eraSymbols, monthSymbols and
 so on), NSCalendarDayChangedNotification, and macOS 15's
 NSCalendarUnitDayOfYear.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Patch done with help of AI.
 ---
  Headers/Foundation/NSCalendar.h       |  183 ++-
  Source/NSCalendar.m                   | 1889 ++++++++++++++++++++-----
  Source/externs.m                      |   10 +-
  Tests/base/NSCalendar/features-10-9.m |  848 +++++++++++
- Tests/base/NSCalendar/nextDate.m      | 1115 +++++++++++++++
- 5 files changed, 3710 insertions(+), 335 deletions(-)
+ Tests/base/NSCalendar/nextDate.m      | 1123 +++++++++++++++
+ 5 files changed, 3718 insertions(+), 335 deletions(-)
  create mode 100644 Tests/base/NSCalendar/features-10-9.m
  create mode 100644 Tests/base/NSCalendar/nextDate.m
 
@@ -3360,10 +3361,10 @@ index 000000000..13619c9da
 +}
 diff --git a/Tests/base/NSCalendar/nextDate.m b/Tests/base/NSCalendar/nextDate.m
 new file mode 100644
-index 000000000..40f9fee5a
+index 000000000..8089d42e1
 --- /dev/null
 +++ b/Tests/base/NSCalendar/nextDate.m
-@@ -0,0 +1,1115 @@
+@@ -0,0 +1,1123 @@
 +/*
 + * nextDate.m - the 10.9 searches of NSCalendar: nextDateAfterDate:...,
 + * enumerateDatesStartingAfterDate:..., dateBySettingUnit:...,
@@ -3383,6 +3384,10 @@ index 000000000..40f9fee5a
 +#define	NSCALENDAR_SUPPORTED	GS_USE_ICU
 +#else
 +#define	NSCALENDAR_SUPPORTED	1 /* Assume Apple support */
++#endif
++
++#ifndef __has_feature
++#define __has_feature(x) 0
 +#endif
 +
 +#define	X	NSDateComponentUndefined
@@ -4158,6 +4163,7 @@ index 000000000..40f9fee5a
 +    1714564800.0 /* 2024-05-01 12:00:00Z */ },
 +};
 +
++#if __has_feature(blocks)
 +typedef struct {
 +  double	date;
 +  BOOL		exact;
@@ -4188,6 +4194,7 @@ index 000000000..40f9fee5a
 +    }];
 +  return ok && n == count;
 +}
++#endif
 +
 +int main()
 +{
@@ -4219,6 +4226,7 @@ index 000000000..40f9fee5a
 +			     options: NSCalendarMatchNextTime], 1710594000.0),
 +	"a time zone in the components is not used by the search");
 +    }
++#if __has_feature(blocks)
 +    {
 +      Found	next[] = {
 +	{ 1706677200.0, YES },	/* 2024-01-31 */
@@ -4300,6 +4308,7 @@ index 000000000..40f9fee5a
 +      PASS(calls == 0,
 +	"an enumeration of a date which never exists calls nothing");
 +    }
++#endif
 +
 +    d = D(1710513930.0);	/* Friday 2024-03-15 10:45:30 EDT */
 +    PASS(is([cal nextDateAfterDate: d matchingUnit: NSCalendarUnitHour

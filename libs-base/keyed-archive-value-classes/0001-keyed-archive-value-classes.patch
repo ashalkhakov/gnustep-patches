@@ -1,4 +1,4 @@
-From 65a370fe44ce05356370b6da63416a75c329d43b Mon Sep 17 00:00:00 2001
+From f0cb90d685b12c52882ab71a480d4a8f1b8ecbd0 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Mon, 19 Oct 2026 17:14:08 +0000
 Subject: [PATCH] Keep locales, time zones, calendars and decimals in keyed
@@ -32,13 +32,16 @@ when the class named is missing, as macOS does for the fallbacks of
 NSDecimalNumberPlaceholder, a class GNUstep does not have.
 
 Tests/base/NSKeyedArchiver/macosValueClasses.m reads archives macOS 15
-wrote (macos-*.plist) and checks the keys GNUstep writes; 20 of its 25
-checks fail without the change.  NSNumberFormatter/macosArchive.m and
+wrote (macos-*.plist) and checks the keys GNUstep writes; without the
+change 12 to 14 of its 25 checks fail and two of its sets stop early,
+with it all pass.  NSNumberFormatter/macosArchive.m and
 NSDateFormatter/macosArchive.m read formatters archived on macOS, which
-also needs the change reading NS.attributes; without this one they fail
-at the first check.
+also needs the change reading NS.attributes; without this one they stop
+at the first check, with it they pass.  The NSKeyedArchiver,
+NSDateFormatter, NSNumberFormatter, NSTimeZone, NSLocale, NSCalendar and
+NSDecimalNumber tests pass too.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Patch done with help of AI.
 ---
  Headers/Foundation/NSDecimalNumber.h          |   2 +-
  Source/NSCalendar.m                           |  41 +-
