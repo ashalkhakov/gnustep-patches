@@ -1,66 +1,295 @@
-From c3c6e4413a330d093b68812ca881b15dfeaf577c Mon Sep 17 00:00:00 2001
+From c2f94377779eade04b000a3ca7d3cddce9c3c27a Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
-Date: Sun, 22 Nov 2026 15:54:50 +0000
-Subject: [PATCH] NSWindow: -beginSheet:completionHandler: returns at once, as
- on macOS
+Date: Thu, 17 Dec 2026 16:17:13 +0000
+Subject: [PATCH] Sheets return at once, as on macOS
 
-GNUstep ran a sheet begun with -beginSheet:completionHandler: as a modal
-session, and the method returned only once the sheet had ended. On macOS
-it returns at once with the sheet up: the window's -attachedSheet and
--sheets have it, its -sheetParent is the window, the handler not yet
-called; -endSheet:returnCode: (or NSApp's) calls the handler with the code
-while the sheet is still up and attached, then orders it out and detaches
-it (checked on macOS 15). Code written for that, which goes on after
-beginning a sheet (fills its fields, or begins a step that ends it), stopped
-there: an application's self-test that opens a sheet and then fills it
-never got past the click that opened it.
+GNUstep ran every sheet as a modal session, and the method that began it
+returned only once the sheet had ended: -beginSheet:completionHandler:,
+-[NSApplication beginSheet:modalForWindow:modalDelegate:didEndSelector:
+contextInfo:], the NSBegin...AlertSheet functions, NSAlert's sheets and
+the save, open, page layout and print panels' sheets.  On macOS they
+return at once with the sheet up: the window's -attachedSheet and -sheets
+have it, its -sheetParent is the window, the handler not yet called;
+-endSheet:returnCode: (or NSApp's) calls the handler with the code while
+the sheet is still up and attached, then orders it out and detaches it
+(checked on macOS 15).  Code written for that, which goes on after
+beginning a sheet (fills its fields, starts work that ends it, or a test
+that drives it), stopped there.
 
-The sheet is now shown over its window, made key, and the method returns;
-its handler is kept until -endSheet:returnCode:, -endSheet: or NSApp's
--endSheet: and -endSheet:returnCode: end it. While a sheet is up, its
-window takes no clicks or keys: they bring the sheet forward, as a
-document-modal sheet does on macOS. A second sheet begun on a window with
-one up is not queued behind it as macOS queues it.
+A window now keeps the sheets begun on it.  It shows the first one,
+centered over it and made key, and the method returns.
+-endSheet:returnCode: calls the sheet's completion handler and sends its
+did-end selector, with the code, while the sheet is still up; then it
+orders the sheet out, detaches it and shows the next sheet begun on the
+window meanwhile.  A sheet begun while another is up, such as an alert
+from a save panel's handler, waits for it, as macOS queues it, instead of
+taking its place.  While a sheet is up, its window takes no clicks or
+keys, which bring the sheet forward, and -performClose: does nothing.
+Escape on a sheet ends it with NSModalResponseAbort, as it aborted the
+modal session before.  A sheet whose window is nil still runs as a modal
+window, and its method returns when it has ended.
 
-NSApp's -beginSheet:modalForWindow:modalDelegate:didEndSelector:contextInfo:
-is unchanged, and so are NSAlert's sheets: -beginSheetModalForWindow:
-completionHandler: now goes through it, so its buttons, which end a modal
-session, still end it, and the handler is called with their code.
+The panels that ended their modal session with -stopModalWithCode: end
+their sheet instead when they are one: the alert panels' buttons, the
+save and open panels' OK and Cancel, and the page layout's and print
+panel's buttons.  What ran once the session had ended now runs when the
+sheet ends: NSAlert keeps its window until then, the NSBegin...AlertSheet
+functions send the did-dismiss selector and release the panel then, and
+the print operation takes the accessory view off the print panel then.
+NSSavePanel's -beginSheetModalForWindow:completionHandler: shows a sheet
+instead of a modal window.  NSRunAlertPanelRelativeToWindow() still
+returns the answer, from a modal window over the given one.
 
-Tests/gui/NSWindow/sheetAPI.m now checks the sheet as macOS has it (its
-checks but the click and the alert pass on macOS 15 too), that a window
-with a sheet up takes no click, and that an alert's sheet still ends with
-its handler told. Without the change 6 of its 14 checks fail: a
-watchdog aborts each modal session the old method runs, after 4 seconds,
-so that the test fails rather than hangs.
+The older API's sheet is ordered out after its did-end selector, as the
+newer API's is, instead of being closed; code written for macOS orders it
+out itself, which does no harm.
+
+Tests/gui/NSWindow/sheetAPI.m checks the window's methods (its checks
+but the click and the alert pass on macOS 15 too), and now that an
+alert's sheet returns at once and its button ends it.
+Tests/gui/NSApplication/sheets.m checks NSApp's method, Escape, a sheet
+begun as another ends, and NSBeginAlertSheet().  Without the change
+8 of sheetAPI.m's 15 checks and 11 of sheets.m's 15 fail; the
+tests stop each modal session the old code runs, so that they fail rather
+than hang.
 
 Patch done with help of AI.
 ---
- Source/NSAlert.m              |  19 ++-
- Source/NSApplication.m        |  12 ++
- Source/NSWindow.m             |  83 ++++++++++---
- Tests/gui/NSWindow/sheetAPI.m | 218 ++++++++++++++++++++++------------
- 4 files changed, 240 insertions(+), 92 deletions(-)
+ Source/NSAlert.m                 | 168 +++++++++++------
+ Source/NSApplication.m           |  48 ++++-
+ Source/NSOpenPanel.m             |   3 +-
+ Source/NSPageLayout.m            |  19 +-
+ Source/NSPrintOperation.m        |   2 +-
+ Source/NSPrintPanel.m            |  15 +-
+ Source/NSSavePanel.m             |  49 +++--
+ Source/NSWindow.m                | 182 +++++++++++++++++--
+ Tests/gui/NSApplication/sheets.m | 303 +++++++++++++++++++++++++++++++
+ Tests/gui/NSWindow/sheetAPI.m    | 235 ++++++++++++++++--------
+ 10 files changed, 835 insertions(+), 189 deletions(-)
+ create mode 100644 Tests/gui/NSApplication/sheets.m
 
 diff --git a/Source/NSAlert.m b/Source/NSAlert.m
-index 70f8cf9..a493846 100644
+index 70f8cf95f..7e4042afe 100644
 --- a/Source/NSAlert.m
 +++ b/Source/NSAlert.m
-@@ -2200,11 +2200,26 @@ NSRunAlertPanelRelativeToWindow(NSString *title,
+@@ -823,7 +823,14 @@ setKeyEquivalent(NSButton *button)
+       return;
+     }
+   result = [sender tag];
+-  [NSApp stopModalWithCode: result];
++  if ([self sheetParent] != nil)
++    {
++      [NSApp endSheet: self returnCode: result];
++    }
++  else
++    {
++      [NSApp stopModalWithCode: result];
++    }
+ }
+ 
+ - (NSInteger) result
+@@ -833,7 +840,7 @@ setKeyEquivalent(NSButton *button)
+ 
+ - (BOOL) isActivePanel
+ {
+-  return [NSApp modalWindow] == self;
++  return [NSApp modalWindow] == self || [self sheetParent] != nil;
+ }
+ 
+ - (NSInteger) runModal
+@@ -1698,6 +1705,82 @@ NSReleaseAlertPanel(id panel)
+     }
+ }
+ 
++@interface GSAlertSheetEnd : NSObject
++{
++  id _delegate;
++  SEL _didEndSelector;
++  SEL _didDismissSelector;
++}
++- (id) initWithDelegate: (id)delegate
++	 didEndSelector: (SEL)didEndSelector
++     didDismissSelector: (SEL)didDismissSelector;
++- (void) sheetDidEnd: (NSWindow *)sheet
++	  returnCode: (NSInteger)returnCode
++	 contextInfo: (void *)contextInfo;
++@end
++
++@implementation GSAlertSheetEnd
++- (id) initWithDelegate: (id)delegate
++	 didEndSelector: (SEL)didEndSelector
++     didDismissSelector: (SEL)didDismissSelector
++{
++  if ((self = [super init]) != nil)
++    {
++      ASSIGN(_delegate, delegate);
++      _didEndSelector = didEndSelector;
++      _didDismissSelector = didDismissSelector;
++    }
++  return self;
++}
++
++- (void) dealloc
++{
++  RELEASE(_delegate);
++  [super dealloc];
++}
++
++- (void) sheetDidEnd: (NSWindow *)sheet
++	  returnCode: (NSInteger)returnCode
++	 contextInfo: (void *)contextInfo
++{
++  if (_delegate != nil && _didEndSelector != NULL
++    && [_delegate respondsToSelector: _didEndSelector])
++    {
++      void (*didEnd)(id, SEL, id, NSInteger, void*);
++      didEnd = (void (*)(id, SEL, id, NSInteger, void*))[_delegate
++        methodForSelector: _didEndSelector];
++      didEnd(_delegate, _didEndSelector, sheet, returnCode, contextInfo);
++    }
++  if (_delegate != nil && _didDismissSelector != NULL
++    && [_delegate respondsToSelector: _didDismissSelector])
++    {
++      void (*didDismiss)(id, SEL, id, NSInteger, void*);
++      didDismiss = (void (*)(id, SEL, id, NSInteger, void*))[_delegate
++        methodForSelector: _didDismissSelector];
++      didDismiss(_delegate, _didDismissSelector, sheet,
++        [(GSAlertPanel *)sheet result], contextInfo);
++    }
++  NSReleaseAlertPanel(sheet);
++}
++@end
++
++static void
++beginAlertSheet(GSAlertPanel *panel, NSWindow *docWindow, id modalDelegate,
++  SEL didEndSelector, SEL didDismissSelector, void *contextInfo)
++{
++  GSAlertSheetEnd *end;
++
++  end = [[GSAlertSheetEnd alloc] initWithDelegate: modalDelegate
++				   didEndSelector: didEndSelector
++			       didDismissSelector: didDismissSelector];
++  [NSApp beginSheet: panel
++     modalForWindow: docWindow
++      modalDelegate: end
++     didEndSelector: @selector(sheetDidEnd:returnCode:contextInfo:)
++	contextInfo: contextInfo];
++  RELEASE(end);
++}
++
+ //
+ // New alert interface of Mac OS X
+ //
+@@ -1728,22 +1811,8 @@ void NSBeginAlertSheet(NSString *title,
+   panel = getSomeSheet(&standardAlertPanel, defaultTitle, title, message,
+     defaultButton, alternateButton, otherButton);
+ 
+-  // FIXME: We should also change the button action to call endSheet:
+-  [NSApp beginSheet: panel
+-	 modalForWindow: docWindow
+-	 modalDelegate: modalDelegate
+-	 didEndSelector: didEndSelector
+-	 contextInfo: contextInfo];
+-  if (modalDelegate && [modalDelegate respondsToSelector: didDismissSelector])
+-    {
+-      void (*didDismiss)(id, SEL, id, NSInteger, void*);
+-      didDismiss = (void (*)(id, SEL, id, NSInteger, void*))[modalDelegate
+-        methodForSelector: didDismissSelector];
+-      didDismiss(modalDelegate, didDismissSelector, panel, [panel result],
+-        contextInfo);
+-    }
+-
+-  NSReleaseAlertPanel(panel);
++  beginAlertSheet(panel, docWindow, modalDelegate, didEndSelector,
++    didDismissSelector, contextInfo);
+ }
+ 
+ void NSBeginCriticalAlertSheet(NSString *title, 
+@@ -1767,22 +1836,8 @@ void NSBeginCriticalAlertSheet(NSString *title,
+ 
+   panel = getSomeSheet(&criticalAlertPanel, @"Critical", title, message,
+     defaultButton, alternateButton, otherButton);
+-  // FIXME: We should also change the button action to call endSheet:
+-  [NSApp beginSheet: panel
+-	 modalForWindow: docWindow
+-	 modalDelegate: modalDelegate
+-	 didEndSelector: didEndSelector
+-	 contextInfo: contextInfo];
+-  if (modalDelegate && [modalDelegate respondsToSelector: didDismissSelector])
+-    {
+-      void (*didDismiss)(id, SEL, id, NSInteger, void*);
+-      didDismiss = (void (*)(id, SEL, id, NSInteger, void*))[modalDelegate
+-        methodForSelector: didDismissSelector];
+-      didDismiss(modalDelegate, didDismissSelector, panel, [panel result],
+-        contextInfo);
+-    }
+-
+-  NSReleaseAlertPanel(panel);
++  beginAlertSheet(panel, docWindow, modalDelegate, didEndSelector,
++    didDismissSelector, contextInfo);
+ }
+ 
+ void NSBeginInformationalAlertSheet(NSString *title, 
+@@ -1808,22 +1863,8 @@ void NSBeginInformationalAlertSheet(NSString *title,
+ 		      @"Information",
+ 		      title, message,
+ 		      defaultButton, alternateButton, otherButton);
+-  // FIXME: We should also change the button action to call endSheet:
+-  [NSApp beginSheet: panel
+-	 modalForWindow: docWindow
+-	 modalDelegate: modalDelegate
+-	 didEndSelector: didEndSelector
+-	 contextInfo: contextInfo];
+-  if (modalDelegate && [modalDelegate respondsToSelector: didDismissSelector])
+-    {
+-      void (*didDismiss)(id, SEL, id, NSInteger, void*);
+-      didDismiss = (void (*)(id, SEL, id, NSInteger, void*))[modalDelegate
+-        methodForSelector: didDismissSelector];
+-      didDismiss(modalDelegate, didDismissSelector, panel, [panel result],
+-        contextInfo);
+-    }
+-
+-  NSReleaseAlertPanel(panel);
++  beginAlertSheet(panel, docWindow, modalDelegate, didEndSelector,
++    didDismissSelector, contextInfo);
+ }
+ 
+ // Synchronous sheet-aware alert. If docWindow is nil, fall back to
+@@ -1871,12 +1912,7 @@ NSRunAlertPanelRelativeToWindow(NSString *title,
+ 			   message,
+ 			   defaultButton, alternateButton, otherButton);
+ 
+-      [NSApp beginSheet: panel
+-	 modalForWindow: docWindow
+-	  modalDelegate: nil
+-	 didEndSelector: NULL
+-	    contextInfo: NULL];
+-      
++      [NSApp runModalForWindow: panel relativeToWindow: docWindow];
+       result = [panel result];
+     }
+ 
+@@ -2190,7 +2226,6 @@ NSRunAlertPanelRelativeToWindow(NSString *title,
+          modalDelegate: self
+          didEndSelector: @selector(_alertDidEnd:returnCode:contextInfo:)
+          contextInfo: contextInfo];
+-  DESTROY(_window);
+ }
+ 
+ - (void) beginSheetModalForWindow:(NSWindow *)sheet
+@@ -2200,8 +2235,22 @@ NSRunAlertPanelRelativeToWindow(NSString *title,
      {
        [self _setupPanel];
      }
 -  [sheet beginSheet: _window
 -  completionHandler: handler];
-+  /* As the other sheet of an alert, in a modal session its buttons end. */
 +  [NSApp beginSheet: _window
 +     modalForWindow: sheet
 +      modalDelegate: self
 +     didEndSelector: @selector(_alertDidEnd:handlerCode:handler:)
 +        contextInfo: (handler != NULL) ? (void *)[(id)handler copy] : NULL];
-   DESTROY(_window);
- }
- 
++}
++
 +- (void) _alertDidEnd: (NSWindow *)sheet
 +          handlerCode: (NSInteger)returnCode
 +              handler: (void *)handler
@@ -70,25 +299,83 @@ index 70f8cf9..a493846 100644
 +      CALL_BLOCK(((GSNSWindowDidEndSheetCallbackBlock)handler), returnCode);
 +      RELEASE((id)handler);
 +    }
-+}
-+
- - (void) _alertDidEnd: (NSWindow *)sheet
-            returnCode: (NSInteger)returnCode
- 	  contextInfo: (void *)contextInfo
+   DESTROY(_window);
+ }
+ 
+@@ -2216,6 +2265,7 @@ NSRunAlertPanelRelativeToWindow(NSString *title,
+ 	methodForSelector: _didEndSelector];
+       didEnd(_modalDelegate, _didEndSelector, self, returnCode, contextInfo);
+     }
++  DESTROY(_window);
+ }
+ 
+ - (id) window
 diff --git a/Source/NSApplication.m b/Source/NSApplication.m
-index 0ae4fcf..0b898d3 100644
+index 0ae4fcfbe..f164b19be 100644
 --- a/Source/NSApplication.m
 +++ b/Source/NSApplication.m
-@@ -397,6 +397,8 @@ struct _NSModalSession {
+@@ -397,6 +397,13 @@ struct _NSModalSession {
  
  @interface NSWindow (ApplicationPrivate)
  - (void) setAttachedSheet: (id) sheet;
 +- (BOOL) _endAsynchronousSheet: (NSWindow *)sheet
 +                    returnCode: (NSModalResponse)returnCode;
++- (void) _beginSheet: (NSWindow *)sheet
++       modalDelegate: (id)delegate
++      didEndSelector: (SEL)didEndSelector
++         contextInfo: (void *)contextInfo
++   completionHandler: (GSNSWindowDidEndSheetCallbackBlock)handler;
  @end
  
  @implementation NSWindow (ApplicationPrivate)
-@@ -2137,6 +2139,11 @@ See -runModalForWindow:
+@@ -2087,15 +2094,17 @@ See -runModalForWindow:
+ }
+ 
+ /**
+- * Put up a modal sheet sliding down from top of docWindow.  If modalDelegate
+- * is non-nil and responds to didEndSelector (this is optional), it is invoked
+- * after the session ends.  The selector should take three arguments:
+- * NSWindow *, int, void *.  It is passed the sheet window, the return code,
+- * and the contextInfo passed in here.
+-
+- * <em>Under GNUstep, the sheet aspect is not implemented (just centers
+- * window on the screen), but modalDelegate didEndSelector is called if
+- * both non-nil.</em>
++ * Puts up sheet on docWindow and returns at once.  When -endSheet: or
++ * -endSheet:returnCode: ends it, modalDelegate is sent didEndSelector
++ * (if it responds to it), which takes three arguments: NSWindow *,
++ * NSInteger, void *.  It is passed the sheet window, the return code, and
++ * the contextInfo passed in here.  The sheet is then ordered out.  While
++ * the sheet is up, docWindow takes no clicks or keys; a sheet begun on a
++ * window that has one up waits for it to end.
++
++ * <em>Under GNUstep, the sheet is centered over docWindow rather than
++ * sliding down from its title bar.  With a nil docWindow, the sheet runs
++ * as a modal window and this method returns when it has ended.</em>
+  */
+ - (void) beginSheet: (NSWindow *)sheet
+      modalForWindow: (NSWindow *)docWindow
+@@ -2103,9 +2112,18 @@ See -runModalForWindow:
+      didEndSelector: (SEL)didEndSelector
+ 	contextInfo: (void *)contextInfo
+ {
+-  // FIXME
+   NSInteger ret;
+ 
++  if (docWindow != nil)
++    {
++      [docWindow _beginSheet: sheet
++               modalDelegate: modalDelegate
++              didEndSelector: didEndSelector
++                 contextInfo: contextInfo
++           completionHandler: NULL];
++      return;
++    }
++
+   [sheet setParentWindow: docWindow];
+   [docWindow setAttachedSheet: sheet];
+ 
+@@ -2137,6 +2155,11 @@ See -runModalForWindow:
   */
  - (void) endSheet: (NSWindow *)sheet
  {
@@ -100,7 +387,7 @@ index 0ae4fcf..0b898d3 100644
    // FIXME
    [self stopModal];
  }
-@@ -2147,6 +2154,11 @@ See -runModalForWindow:
+@@ -2147,6 +2170,11 @@ See -runModalForWindow:
  - (void) endSheet: (NSWindow *)sheet
         returnCode: (NSInteger)returnCode
  {
@@ -112,11 +399,274 @@ index 0ae4fcf..0b898d3 100644
    // FIXME
    [self stopModalWithCode: returnCode];
  }
+diff --git a/Source/NSOpenPanel.m b/Source/NSOpenPanel.m
+index 1b5d0848c..22d36dba6 100644
+--- a/Source/NSOpenPanel.m
++++ b/Source/NSOpenPanel.m
+@@ -81,6 +81,7 @@ static NSOpenPanel *_gs_gui_open_panel = nil;
+ - (void) _selectCellName: (NSString *)title;
+ - (void) _selectTextInColumn: (int)column;
+ - (void) _setupForDirectory: (NSString *)path file: (NSString *)filename;
++- (void) _endWithCode: (NSInteger)code;
+ - (BOOL) _shouldShowExtension: (NSString *)extension;
+ - (NSComparisonResult) _compareFilename: (NSString *)n1 with: (NSString *)n2;
+ @end
+@@ -559,7 +560,7 @@ static NSOpenPanel *_gs_gui_open_panel = nil;
+     }
+ 
+   [self _updateDefaultDirectory];
+-  [NSApp stopModalWithCode: NSOKButton];
++  [self _endWithCode: NSOKButton];
+   [_okButton setEnabled: NO];
+   [self close];
+ }
+diff --git a/Source/NSPageLayout.m b/Source/NSPageLayout.m
+index 2ccc47c2e..456c9b279 100644
+--- a/Source/NSPageLayout.m
++++ b/Source/NSPageLayout.m
+@@ -146,6 +146,7 @@ enum {
+ //IBActions
+ -(void) okButtonClicked: (id)sender;
+ -(void) cancelButtonClicked: (id)sender;
++-(void) _endWithCode: (NSInteger)code;
+ -(void) printerPopUpClicked: (id)sender;
+ -(void) paperRadioMatrixClicked: (id)sender;
+ -(void) paperPopUpClicked: (id)sender;
+@@ -303,8 +304,6 @@ enum {
+       modalDelegate: delegate
+      didEndSelector: didEndSelector
+         contextInfo: contextInfo];
+-
+-  [self orderOut: self];
+ }
+ 
+ //
+@@ -537,12 +536,24 @@ enum {
+ - (void) okButtonClicked: (id)sender
+ {
+   [self writePrintInfo];
+-  [NSApp stopModalWithCode: NSOKButton];
++  [self _endWithCode: NSOKButton];
+ }
+ 
+ - (void) cancelButtonClicked: (id)sender
+ {
+-  [NSApp stopModalWithCode: NSCancelButton];
++  [self _endWithCode: NSCancelButton];
++}
++
++- (void) _endWithCode: (NSInteger)code
++{
++  if ([panel sheetParent] != nil)
++    {
++      [NSApp endSheet: panel returnCode: code];
++    }
++  else
++    {
++      [NSApp stopModalWithCode: code];
++    }
+ }
+ 
+ -(void) printerPopUpClicked: (id)sender
+diff --git a/Source/NSPrintOperation.m b/Source/NSPrintOperation.m
+index a062ecc09..e6617f634 100644
+--- a/Source/NSPrintOperation.m
++++ b/Source/NSPrintOperation.m
+@@ -555,7 +555,6 @@ static NSString *NSPrintOperationThreadKey = @"NSPrintOperationThreadKey";
+                   didEndSelector: 
+                           @selector(_printOperationDidRun:returnCode:contextInfo:)
+                       contextInfo: contextInfo];
+-  [panel setAccessoryView: nil];
+ }
+ 
+ - (BOOL)canSpawnSeparateThread
+@@ -711,6 +710,7 @@ static NSString *NSPrintOperationThreadKey = @"NSPrintOperationThreadKey";
+   NSMutableDictionary *dict;
+   void (*didRun)(id, SEL, BOOL, id);
+ 
++  [[self printPanel] setAccessoryView: nil];
+   if (returnCode == NSOKButton)
+     {
+       if ([self _runOperation])
+diff --git a/Source/NSPrintPanel.m b/Source/NSPrintPanel.m
+index e0762dcd9..427cc2ea1 100644
+--- a/Source/NSPrintPanel.m
++++ b/Source/NSPrintPanel.m
+@@ -330,9 +330,6 @@ static NSPrintPanel *shared_instance = nil;
+          modalDelegate: delegate
+          didEndSelector: didEndSelector
+          contextInfo: contextInfo];
+-  [_optionPanel orderOut: self];
+-  DESTROY(_printInfo);
+-  [self orderOut: self];
+ }
+ 
+ - (void) _changeSaveType: (id)sender
+@@ -436,7 +433,17 @@ static NSPrintPanel *shared_instance = nil;
+   // FIXME
+   [self _finalWritePrintInfo: _printInfo];
+ 
+-  [NSApp stopModalWithCode: (_picked == NSCancelButton) ? NSCancelButton :  NSOKButton];
++  if ([self sheetParent] != nil)
++    {
++      [_optionPanel orderOut: self];
++      DESTROY(_printInfo);
++      [NSApp endSheet: self
++	   returnCode: (_picked == NSCancelButton) ? NSCancelButton : NSOKButton];
++    }
++  else
++    {
++      [NSApp stopModalWithCode: (_picked == NSCancelButton) ? NSCancelButton :  NSOKButton];
++    }
+ }
+ 
+ - (void) _pickedPrinter: (id)sender
+diff --git a/Source/NSSavePanel.m b/Source/NSSavePanel.m
+index 4033e083b..05ce261a2 100644
+--- a/Source/NSSavePanel.m
++++ b/Source/NSSavePanel.m
+@@ -122,12 +122,31 @@ setPath(NSBrowser *browser, NSString *path)
+ - (void) _selectCellName: (NSString *)title;
+ - (void) _setFileName: (NSString *)name;
+ - (void) _setupForDirectory: (NSString *)path file: (NSString *)name;
++- (void) _endWithCode: (NSInteger)code;
+ - (BOOL) _shouldShowExtension: (NSString *)extension;
+ - (void) _windowResized: (NSNotification*)n;
+ - (NSComparisonResult) _compareFilename: (NSString *)n1 with: (NSString *)n2;
+ @end /* NSSavePanel (PrivateMethods) */
+ 
+ @implementation NSSavePanel (PrivateMethods)
++- (void) _endWithCode: (NSInteger)code
++{
++  if (self->_completionHandler != NULL)
++    {
++      CALL_BLOCK(self->_completionHandler, code);
++      Block_release(self->_completionHandler);
++      self->_completionHandler = NULL;
++    }
++  else if ([self sheetParent] != nil)
++    {
++      [NSApp endSheet: self returnCode: code];
++    }
++  else
++    {
++      [NSApp stopModalWithCode: code];
++    }
++}
++
+ 
+ - (NSDragOperation) draggingEntered: (id <NSDraggingInfo>)sender
+ {
+@@ -1135,9 +1154,15 @@ selectCellWithString: (NSString*)title
+ - (void) beginSheetModalForWindow:(NSWindow *)window
+                 completionHandler:(GSSavePanelCompletionHandler)handler
+ {
+-  NSInteger result = [NSApp runModalForWindow: self
+-                             relativeToWindow: window];
+-  CALL_BLOCK(handler, result);
++  if (window == nil)
++    {
++      NSInteger result = [NSApp runModalForWindow: self];
++
++      CALL_BLOCK(handler, result);
++      return;
++    }
++  [window beginSheet: self
++   completionHandler: (GSNSWindowDidEndSheetCallbackBlock)handler];
+ }
+ 
+ - (void) beginWithCompletionHandler:(GSSavePanelCompletionHandler)handler
+@@ -1255,14 +1280,7 @@ selectCellWithString: (NSString*)title
+   ASSIGN(_directory, pathToColumn(_browser, [_browser lastColumn]));
+   [self _updateDefaultDirectory];
+ 
+-  if (self->_completionHandler == NULL)
+-    [NSApp stopModalWithCode: NSCancelButton];
+-  else
+-    {
+-      CALL_BLOCK(self->_completionHandler, NSCancelButton);
+-      Block_release(self->_completionHandler);
+-      self->_completionHandler = NULL;
+-    }
++  [self _endWithCode: NSCancelButton];
+ 
+   [_okButton setEnabled: NO];
+   [self close];
+@@ -1435,14 +1453,7 @@ selectCellWithString: (NSString*)title
+ 
+   [self _updateDefaultDirectory];
+ 
+-  if (self->_completionHandler == NULL)
+-    [NSApp stopModalWithCode: NSOKButton];
+-  else
+-    {
+-      CALL_BLOCK(self->_completionHandler, NSOKButton);
+-      Block_release(self->_completionHandler);
+-      self->_completionHandler = NULL;
+-    }
++  [self _endWithCode: NSOKButton];
+ 
+   [_okButton setEnabled: NO];
+   [self close];
 diff --git a/Source/NSWindow.m b/Source/NSWindow.m
-index 9ee4ae7..a7fa724 100644
+index e77f98978..f7f0696a8 100644
 --- a/Source/NSWindow.m
 +++ b/Source/NSWindow.m
-@@ -4190,6 +4190,16 @@ checkCursorRectanglesExited(NSView *theView,  NSEvent *theEvent, NSPoint lastPoi
+@@ -733,6 +733,29 @@ static NSSize scaledIconSizeForSize(NSSize imageSize)
+ 
+   </unit>
+ */
++@interface GSSheet : NSObject
++{
++@public
++  NSWindow *sheet;
++  NSWindow *window;
++  id delegate;
++  SEL didEndSelector;
++  void *contextInfo;
++  id handler;
++}
++@end
++
++@implementation GSSheet
++- (void) dealloc
++{
++  RELEASE(sheet);
++  RELEASE(window);
++  RELEASE(delegate);
++  RELEASE(handler);
++  [super dealloc];
++}
++@end
++
+ @implementation NSWindow
+ 
+ /*
+@@ -3513,6 +3536,11 @@ checkCursorRectanglesExited(NSView *theView,  NSEvent *theEvent, NSPoint lastPoi
+ 	return;
+     }
+ 
++  if (_attachedSheet != nil && [_attachedSheet isVisible])
++    {
++      return;
++    }
++
+   /* self must have a close button in order to be closed */
+   if (!(_styleMask & NSClosableWindowMask))
+     {
+@@ -3865,6 +3893,11 @@ checkCursorRectanglesExited(NSView *theView,  NSEvent *theEvent, NSPoint lastPoi
+           // NB: The following *never* returns.
+           [NSApp abortModal];
+         }
++      else if ([self sheetParent] != nil)
++        {
++          [[self sheetParent] endSheet: self
++                            returnCode: NSModalResponseAbort];
++        }
+       return;
+     }
+ 
+@@ -4195,6 +4228,16 @@ checkCursorRectanglesExited(NSView *theView,  NSEvent *theEvent, NSPoint lastPoi
        return;
      }
  
@@ -133,7 +683,7 @@ index 9ee4ae7..a7fa724 100644
    switch (type)
      {
        case NSLeftMouseDown:
-@@ -6124,34 +6134,79 @@ current key view.<br />
+@@ -6129,34 +6172,145 @@ current key view.<br />
  
  - (void) endSheet: (NSWindow *)sheet returnCode: (NSModalResponse)returnCode
  {
@@ -149,33 +699,62 @@ index 9ee4ae7..a7fa724 100644
 - completionHandler:(GSNSWindowDidEndSheetCallbackBlock)handler {
 -  // FIXME
 -  NSInteger ret;
-+/* The completion handlers of the sheets begun with
-+ * -beginSheet:completionHandler: and not ended yet, by sheet.
++/* The sheets begun and not ended yet, in the order they were begun.  A
++ * window shows the first of its own; the others wait for it to end.
 + */
-+static NSMapTable *sheetHandlers = NULL;
++static NSMutableArray *sheetsBegun = nil;
  
 -  [sheet setParentWindow: self];
 -  self->_attachedSheet = sheet;
 +- (void) beginSheet: (NSWindow *)sheet
 +  completionHandler: (GSNSWindowDidEndSheetCallbackBlock)handler
 +{
-+  NSRect  frame = [self frame];
-+  NSSize  size = [sheet frame].size;
-+  NSPoint point = frame.origin;
-+  id      kept;
++  [self _beginSheet: sheet
++      modalDelegate: nil
++     didEndSelector: NULL
++        contextInfo: NULL
++  completionHandler: handler];
++}
++
++- (void) _beginSheet: (NSWindow *)sheet
++       modalDelegate: (id)delegate
++      didEndSelector: (SEL)didEndSelector
++         contextInfo: (void *)contextInfo
++   completionHandler: (GSNSWindowDidEndSheetCallbackBlock)handler
++{
++  GSSheet *begun;
 +
 +  if (sheet == nil)
 +    {
 +      return;
 +    }
-+  if (sheetHandlers == NULL)
++  if (sheetsBegun == nil)
 +    {
-+      sheetHandlers = NSCreateMapTable(NSNonOwnedPointerMapKeyCallBacks,
-+        NSObjectMapValueCallBacks, 0);
++      sheetsBegun = [[NSMutableArray alloc] init];
 +    }
-+  kept = (handler != NULL) ? [(id)handler copy] : RETAIN([NSNull null]);
-+  NSMapInsert(sheetHandlers, sheet, kept);
-+  RELEASE(kept);
++  begun = [[GSSheet alloc] init];
++  ASSIGN(begun->sheet, sheet);
++  ASSIGN(begun->window, self);
++  ASSIGN(begun->delegate, delegate);
++  begun->didEndSelector = didEndSelector;
++  begun->contextInfo = contextInfo;
++  if (handler != NULL)
++    {
++      begun->handler = [(id)handler copy];
++    }
++  [sheetsBegun addObject: begun];
++  RELEASE(begun);
++  if (_attachedSheet == nil)
++    {
++      [self _showSheet: sheet];
++    }
++}
++
++- (void) _showSheet: (NSWindow *)sheet
++{
++  NSRect  frame = [self frame];
++  NSSize  size = [sheet frame].size;
++  NSPoint point = frame.origin;
  
 -  [[NSNotificationCenter defaultCenter] 
 +  [sheet setParentWindow: self];
@@ -191,27 +770,52 @@ index 9ee4ae7..a7fa724 100644
 +  [sheet orderWindow: NSWindowAbove relativeTo: [self windowNumber]];
 +  [sheet makeKeyWindow];
 +}
-+
+ 
+-  CALL_BLOCK(handler, ret);
 +- (BOOL) _endAsynchronousSheet: (NSWindow *)sheet
 +                    returnCode: (NSModalResponse)returnCode
 +{
-+  id handler = (sheetHandlers != NULL) ? NSMapGet(sheetHandlers, sheet) : nil;
- 
--  CALL_BLOCK(handler, ret);
-+  if (handler == nil || sheet != _attachedSheet)
-+    {
-+      return NO;
-+    }
-+  RETAIN(handler);
-+  NSMapRemove(sheetHandlers, sheet);
-+  if (handler != [NSNull null])
-+    {
-+      CALL_BLOCK(((GSNSWindowDidEndSheetCallbackBlock)handler), returnCode);
-+    }
-+  RELEASE(handler);
++  GSSheet *ended = nil;
++  NSUInteger i;
  
 -  [sheet close];
 -  self->_attachedSheet = nil;
++  if (sheet == nil || sheet != _attachedSheet)
++    {
++      return NO;
++    }
++  for (i = 0; i < [sheetsBegun count]; i++)
++    {
++      GSSheet *begun = [sheetsBegun objectAtIndex: i];
++
++      if (begun->sheet == sheet && begun->window == self)
++        {
++          ended = RETAIN(begun);
++          [sheetsBegun removeObjectAtIndex: i];
++          break;
++        }
++    }
++  if (ended == nil)
++    {
++      return NO;
++    }
++
++  if (ended->handler != nil)
++    {
++      CALL_BLOCK(((GSNSWindowDidEndSheetCallbackBlock)ended->handler),
++        returnCode);
++    }
++  if (ended->delegate != nil && ended->didEndSelector != NULL
++    && [ended->delegate respondsToSelector: ended->didEndSelector])
++    {
++      void (*didEnd)(id, SEL, id, NSInteger, void *);
++
++      didEnd = (void (*)(id, SEL, id, NSInteger, void *))
++        [ended->delegate methodForSelector: ended->didEndSelector];
++      didEnd(ended->delegate, ended->didEndSelector, sheet, returnCode,
++        ended->contextInfo);
++    }
++
 +  [sheet orderOut: self];
 +  _attachedSheet = nil;
    [sheet setParentWindow: nil];
@@ -219,6 +823,18 @@ index 9ee4ae7..a7fa724 100644
 +  [[NSNotificationCenter defaultCenter]
            postNotificationName: NSWindowDidEndSheetNotification
                          object: self];
++  RELEASE(ended);
++
++  for (i = 0; i < [sheetsBegun count]; i++)
++    {
++      GSSheet *waiting = [sheetsBegun objectAtIndex: i];
++
++      if (waiting->window == self)
++        {
++          [self _showSheet: waiting->sheet];
++          return YES;
++        }
++    }
 +  if ([self isVisible])
 +    {
 +      [self makeKeyWindow];
@@ -227,8 +843,317 @@ index 9ee4ae7..a7fa724 100644
  }
  
  - (CGFloat) backingScaleFactor
+diff --git a/Tests/gui/NSApplication/sheets.m b/Tests/gui/NSApplication/sheets.m
+new file mode 100644
+index 000000000..13c437f53
+--- /dev/null
++++ b/Tests/gui/NSApplication/sheets.m
+@@ -0,0 +1,303 @@
++/* -beginSheet:modalForWindow:modalDelegate:didEndSelector:contextInfo: and
++   the alert sheet functions return while the sheet is up, as on macOS: the
++   sheet is attached to its window until -endSheet:returnCode:, which sends
++   the did-end selector, and the window takes no clicks meanwhile.  Escape
++   ends a sheet as aborted, and a sheet begun on a window that has one up
++   waits for it to end. */
++#include "Testing.h"
++
++#include <Foundation/NSAutoreleasePool.h>
++#include <Foundation/NSArray.h>
++#include <Foundation/NSEnumerator.h>
++#include <Foundation/NSRunLoop.h>
++
++#include <AppKit/NSAlert.h>
++#include <AppKit/NSApplication.h>
++#include <AppKit/NSButton.h>
++#include <AppKit/NSButtonCell.h>
++#include <AppKit/NSEvent.h>
++#include <AppKit/NSPanel.h>
++#include <AppKit/NSView.h>
++#include <AppKit/NSWindow.h>
++
++@interface ClickView : NSView
++{
++@public
++  int clicks;
++}
++@end
++
++@implementation ClickView
++- (BOOL) acceptsFirstMouse: (NSEvent *)event
++{
++  return YES;
++}
++- (void) mouseDown: (NSEvent *)event
++{
++  clicks++;
++}
++@end
++
++@interface Recorder : NSObject
++{
++@public
++  NSWindow *next;
++  NSWindow *nextOn;
++  int ended;
++  NSInteger code;
++  NSWindow *sheet;
++  void *context;
++  int dismissed;
++}
++- (void) sheetDidEnd: (NSWindow *)s
++          returnCode: (NSInteger)c
++         contextInfo: (void *)ctx;
++- (void) sheetDidDismiss: (NSWindow *)s
++              returnCode: (NSInteger)c
++             contextInfo: (void *)ctx;
++- (void) rescue: (id)unused;
++@end
++
++@implementation Recorder
++- (void) sheetDidEnd: (NSWindow *)s
++          returnCode: (NSInteger)c
++         contextInfo: (void *)ctx
++{
++  ended++;
++  code = c;
++  sheet = s;
++  context = ctx;
++  if (next != nil)
++    {
++      [NSApp beginSheet: next
++         modalForWindow: nextOn
++          modalDelegate: nil
++         didEndSelector: NULL
++            contextInfo: NULL];
++      next = nil;
++    }
++}
++- (void) sheetDidDismiss: (NSWindow *)s
++              returnCode: (NSInteger)c
++             contextInfo: (void *)ctx
++{
++  dismissed++;
++}
++- (void) rescue: (id)unused
++{
++  [self performSelector: @selector(rescue:)
++             withObject: nil
++             afterDelay: 0.5
++                inModes: [NSArray arrayWithObjects: NSDefaultRunLoopMode,
++                           NSModalPanelRunLoopMode, nil]];
++  if ([NSApp modalWindow] != nil)
++    {
++      [NSApp stopModalWithCode: -99];
++      [NSApp postEvent: [NSEvent otherEventWithType: NSApplicationDefined
++                                           location: NSZeroPoint
++                                      modifierFlags: 0
++                                          timestamp: 0
++                                       windowNumber: 0
++                                            context: nil
++                                            subtype: 0
++                                              data1: 0
++                                              data2: 0]
++               atStart: NO];
++    }
++}
++@end
++
++static void
++rescueLater(Recorder *r)
++{
++  [r performSelector: @selector(rescue:)
++          withObject: nil
++          afterDelay: 0.5
++             inModes: [NSArray arrayWithObjects: NSDefaultRunLoopMode,
++                         NSModalPanelRunLoopMode, nil]];
++}
++
++static NSButton *
++returnButtonIn(NSView *v)
++{
++  NSEnumerator *e;
++  NSView *sub;
++
++  if ([v isKindOfClass: [NSButton class]]
++    && [[(NSButton *)v keyEquivalent] isEqualToString: @"\r"])
++    {
++      return (NSButton *)v;
++    }
++  e = [[v subviews] objectEnumerator];
++  while ((sub = [e nextObject]) != nil)
++    {
++      NSButton *b = returnButtonIn(sub);
++
++      if (b != nil)
++        {
++          return b;
++        }
++    }
++  return nil;
++}
++
++static NSEvent *
++clickIn(NSWindow *w)
++{
++  return [NSEvent mouseEventWithType: NSLeftMouseDown
++                            location: NSMakePoint(20, 20)
++                       modifierFlags: 0
++                           timestamp: 0
++                        windowNumber: [w windowNumber]
++                             context: nil
++                         eventNumber: 0
++                          clickCount: 1
++                            pressure: 1.0];
++}
++
++int
++main(int argc, const char **argv)
++{
++  CREATE_AUTORELEASE_POOL(arp);
++  Recorder *r;
++  NSWindow *doc;
++  NSPanel *sheet;
++  ClickView *view;
++  int ctx = 0;
++
++  START_SET("NSWindow sheets")
++
++  NS_DURING
++    [NSApplication sharedApplication];
++  NS_HANDLER
++    if ([[localException name] isEqualToString: NSInternalInconsistencyException])
++      SKIP("It looks like GNUstep backend is not yet installed")
++  NS_ENDHANDLER
++
++  NS_DURING
++    {
++      r = AUTORELEASE([[Recorder alloc] init]);
++      doc = [[NSWindow alloc] initWithContentRect: NSMakeRect(100, 100, 400, 300)
++                                        styleMask: NSTitledWindowMask
++                                          backing: NSBackingStoreBuffered
++                                            defer: NO];
++      [doc setReleasedWhenClosed: NO];
++      view = AUTORELEASE([[ClickView alloc]
++        initWithFrame: NSMakeRect(0, 0, 400, 300)]);
++      [doc setContentView: view];
++      sheet = [[NSPanel alloc] initWithContentRect: NSMakeRect(0, 0, 200, 100)
++                                         styleMask: NSTitledWindowMask
++                                           backing: NSBackingStoreBuffered
++                                             defer: NO];
++      [sheet setReleasedWhenClosed: NO];
++      [doc orderFront: nil];
++
++      rescueLater(r);
++      [NSApp beginSheet: sheet
++         modalForWindow: doc
++          modalDelegate: r
++         didEndSelector: @selector(sheetDidEnd:returnCode:contextInfo:)
++            contextInfo: &ctx];
++      PASS(r->ended == 0,
++        "beginSheet:modalForWindow:... returns while the sheet is up");
++      PASS([doc attachedSheet] == sheet,
++        "the window has the sheet attached");
++      PASS([sheet sheetParent] == doc, "the sheet knows the window it is on");
++      PASS([sheet isVisible], "the sheet is on screen");
++
++      [doc sendEvent: clickIn(doc)];
++      PASS(view->clicks == 0, "a window with a sheet takes no clicks");
++
++      [NSApp endSheet: sheet returnCode: 42];
++      PASS(r->ended == 1 && r->code == 42 && r->sheet == sheet
++        && r->context == &ctx,
++        "endSheet:returnCode: sends the did-end selector with the sheet,"
++        " the code and the context");
++      PASS([doc attachedSheet] == nil && [sheet sheetParent] == nil,
++        "an ended sheet is no longer attached");
++      PASS(![sheet isVisible], "an ended sheet is off screen");
++
++      [doc sendEvent: clickIn(doc)];
++      PASS(view->clicks == 1, "the window takes clicks again");
++      [NSObject cancelPreviousPerformRequestsWithTarget: r];
++
++      r->ended = 0;
++      rescueLater(r);
++      [NSApp beginSheet: sheet
++         modalForWindow: doc
++          modalDelegate: r
++         didEndSelector: @selector(sheetDidEnd:returnCode:contextInfo:)
++            contextInfo: &ctx];
++      [sheet sendEvent: [NSEvent keyEventWithType: NSKeyDown
++                                         location: NSZeroPoint
++                                    modifierFlags: 0
++                                        timestamp: 0
++                                     windowNumber: [sheet windowNumber]
++                                          context: nil
++                                       characters: @"\e"
++                      charactersIgnoringModifiers: @"\e"
++                                        isARepeat: NO
++                                          keyCode: 0]];
++      PASS(r->ended == 1 && r->code == NSRunAbortedResponse
++        && [doc attachedSheet] == nil,
++        "Escape on a sheet ends it with NSRunAbortedResponse");
++      [NSObject cancelPreviousPerformRequestsWithTarget: r];
++
++
++      {
++        NSPanel *second = AUTORELEASE([[NSPanel alloc]
++          initWithContentRect: NSMakeRect(0, 0, 150, 80)
++                    styleMask: NSTitledWindowMask
++                      backing: NSBackingStoreBuffered
++                        defer: NO]);
++
++        [second setReleasedWhenClosed: NO];
++        r->ended = 0;
++        r->next = second;
++        r->nextOn = doc;
++        rescueLater(r);
++        [NSApp beginSheet: sheet
++           modalForWindow: doc
++            modalDelegate: r
++           didEndSelector: @selector(sheetDidEnd:returnCode:contextInfo:)
++              contextInfo: &ctx];
++        [NSApp endSheet: sheet returnCode: 1];
++        PASS(r->ended == 1 && [doc attachedSheet] == second
++          && [second isVisible] && ![sheet isVisible],
++          "a sheet begun as another ends is up once it has gone");
++        [NSApp endSheet: second];
++        PASS([doc attachedSheet] == nil && ![second isVisible],
++          "and ends in its turn");
++        [NSObject cancelPreviousPerformRequestsWithTarget: r];
++      }
++
++      r->ended = 0;
++      rescueLater(r);
++      NSBeginAlertSheet(@"Title", @"OK", @"Cancel", nil, doc, r,
++        @selector(sheetDidEnd:returnCode:contextInfo:),
++        @selector(sheetDidDismiss:returnCode:contextInfo:), &ctx, @"Message");
++      PASS(r->ended == 0 && r->dismissed == 0 && [doc attachedSheet] != nil,
++        "NSBeginAlertSheet returns while the alert is up");
++      [returnButtonIn([[doc attachedSheet] contentView]) performClick: nil];
++      PASS(r->ended == 1 && r->dismissed == 1
++        && r->code == NSAlertDefaultReturn && r->context == &ctx,
++        "the alert's button ends it: did-end and did-dismiss follow");
++      PASS([doc attachedSheet] == nil, "the alert sheet is detached");
++      [NSObject cancelPreviousPerformRequestsWithTarget: r];
++
++      RELEASE(sheet);
++      RELEASE(doc);
++    }
++  NS_HANDLER
++    if ([[localException name] isEqualToString: NSInternalInconsistencyException]
++      || [[localException name] isEqualToString: @"NSWindowServerCommunicationException"])
++      SKIP("No display available")
++    else
++      PASS(0, "no exception: %s", [[localException description] UTF8String]);
++  NS_ENDHANDLER
++
++  END_SET("NSWindow sheets")
++
++  DESTROY(arp);
++  return 0;
++}
 diff --git a/Tests/gui/NSWindow/sheetAPI.m b/Tests/gui/NSWindow/sheetAPI.m
-index 6aa5faf..c9d5cb1 100644
+index 6aa5faf0b..3392ddf1b 100644
 --- a/Tests/gui/NSWindow/sheetAPI.m
 +++ b/Tests/gui/NSWindow/sheetAPI.m
 @@ -1,15 +1,14 @@
@@ -253,12 +1178,12 @@ index 6aa5faf..c9d5cb1 100644
 + * and attached, and the sheet is then ordered out and detached.
 + * -[NSApplication endSheet:returnCode:] ends a sheet begun with
 + * -beginSheet:completionHandler: too.  While a sheet is up, its window
-+ * takes no clicks.  An alert's sheet with a completion handler is still a
-+ * modal session its buttons end, as before.
++ * takes no clicks.  An alert's sheet returns at once too, and its buttons
++ * end it.
   */
  #import "Testing.h"
  #import <Foundation/Foundation.h>
-@@ -17,87 +16,100 @@
+@@ -17,87 +16,118 @@
  
  static NSWindow *window;
  static NSWindow *sheet;
@@ -274,21 +1199,12 @@ index 6aa5faf..c9d5cb1 100644
 +@public
 +  BOOL clicked;
 +}
-+@end
-+
-+@implementation Clicked
-+- (void) mouseDown: (NSEvent *)e
-+{
-+  clicked = YES;
-+}
-+@end
-+
-+@interface AlertEnder : NSObject
  @end
  
 -@implementation SheetEnder
-+@implementation AlertEnder
- - (void) end: (NSTimer *)t
+-- (void) end: (NSTimer *)t
++@implementation Clicked
++- (void) mouseDown: (NSEvent *)e
  {
 -  if (![window respondsToSelector: @selector(endSheet:returnCode:)])
 -    {
@@ -306,9 +1222,14 @@ index 6aa5faf..c9d5cb1 100644
 -    [window endSheet: sheet returnCode: 42];
 -  else
 -    [window endSheet: sheet];
-+  [NSApp stopModalWithCode: NSAlertSecondButtonReturn];
++  clicked = YES;
  }
++@end
++
++@interface AlertEnder : NSObject
++@end
  
++@implementation AlertEnder
 +/* A sheet run as a modal loop (as before) would hang the test: after a few
 +   seconds the loop is aborted, and the checks fail instead. */
  - (void) watch: (id)unused
@@ -347,14 +1268,14 @@ index 6aa5faf..c9d5cb1 100644
 -                                          data1: 0
 -                                          data2: 0]
 -           atStart: NO];
-+  if ([NSApp modalWindow] == sheet)
++  if ([NSApp modalWindow] != nil)
 +    {
 +      [NSApp abortModal];
 +      [NSApp postEvent: [NSEvent otherEventWithType: NSApplicationDefined
 +                                           location: NSZeroPoint
 +                                      modifierFlags: 0
 +                                          timestamp: 0
-+                                       windowNumber: [sheet windowNumber]
++                                       windowNumber: 0
 +                                            context: nil
 +                                            subtype: 0
 +                                              data1: 0
@@ -364,14 +1285,37 @@ index 6aa5faf..c9d5cb1 100644
  }
  @end
  
- static void
+-static void
 -runSheet(int h)
-+begin(void)
++static NSButton *
++buttonTitled(NSView *view, NSString *title)
  {
 -  SheetEnder *ender = AUTORELEASE([SheetEnder new]);
--
++  NSEnumerator *e = [[view subviews] objectEnumerator];
++  NSView *sub;
++
++  if ([view isKindOfClass: [NSButton class]]
++    && [[(NSButton *)view title] isEqualToString: title])
++    {
++      return (NSButton *)view;
++    }
++  while ((sub = [e nextObject]) != nil)
++    {
++      NSButton *found = buttonTitled(sub, title);
++
++      if (found != nil)
++        {
++          return found;
++        }
++    }
++  return nil;
++}
+ 
 -  how = h;
 -  during = inHandler = NO;
++static void
++begin(void)
++{
 +  calls = 0;
 +  inHandler = NO;
    code = 0;
@@ -413,7 +1357,7 @@ index 6aa5faf..c9d5cb1 100644
  int
  main(int argc, char **argv)
  {
-@@ -130,20 +142,74 @@ main(int argc, char **argv)
+@@ -130,20 +160,71 @@ main(int argc, char **argv)
    PASS([window respondsToSelector: @selector(sheets)]
      && [[window sheets] count] == 0 && [window attachedSheet] == nil,
      "a window has no sheets at first");
@@ -482,18 +1426,15 @@ index 6aa5faf..c9d5cb1 100644
 +    [alert setMessageText: @"Sure?"];
 +    [alert addButtonWithTitle: @"Yes"];
 +    [alert addButtonWithTitle: @"No"];
-+    [[NSRunLoop currentRunLoop] addTimer:
-+      [NSTimer timerWithTimeInterval: 0.2
-+                              target: AUTORELEASE([AlertEnder new])
-+                            selector: @selector(end:)
-+                            userInfo: nil
-+                             repeats: NO]
-+                                 forMode: NSModalPanelRunLoopMode];
 +    [alert beginSheetModalForWindow: window completionHandler: ^(NSModalResponse r) {
 +      answered = r;
 +    }];
-+    PASS(answered == NSAlertSecondButtonReturn,
-+      "an alert's sheet ends in its modal session, its handler told");
++    PASS(answered == 0 && [window attachedSheet] == [alert window]
++      && [window attachedSheet] != nil,
++      "an alert's sheet returns at once, up on its window");
++    [buttonTitled([[alert window] contentView], @"No") performClick: nil];
++    PASS(answered == NSAlertSecondButtonReturn && [window attachedSheet] == nil,
++      "its button ends it, its handler told");
 +  }
  
    END_SET("window sheets")
