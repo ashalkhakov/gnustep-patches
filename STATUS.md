@@ -12,7 +12,7 @@ works.
 
 ## Carried
 
-111 fixes.  "Used by" names who needs it; "(none: …)" means no other
+113 fixes.  "Used by" names who needs it; "(none: …)" means no other
 repository holds a copy of the patch, only this one.
 
 | Fix | Project | Test | Pull request | Used by |
@@ -128,6 +128,8 @@ repository holds a copy of the patch, only this one.
 | `popup-menu-items` | libs-gui | test | not sent yet | (none: every app with a bound pop-up from a nib uses it from here) |
 | `attribute-type-declared` | libs-gui | test | not sent yet | (none: Logbook's form host, with FreeCoreData, uses it from here) |
 | `open-panel-sheet` | plugins-themes-WinUXTheme | none (`openpanel-sheet.m` is the reproduction) | not sent yet | (none: every Windows app on the stack uses it from here) |
+| `plist-real-precision` | libs-base | test | not sent yet | (none: ORMKit for Cappuccino's oracle uses it from here) |
+| `decimal-from-double` | libs-base | test | not sent yet | (none: ORMKit's arithmetic on decimals and doubles uses it from here) |
 
 ## Sending
 
@@ -151,6 +153,12 @@ repository holds a copy of the patch, only this one.
 
 ## Found, not patched
 
+- `-[NSScanner scanDouble:]` (so `-[NSString doubleValue]`) builds the
+  value from at most 18 digits and then scales it by powers of ten, which
+  is not correctly rounded: `2.2250738585072014e-308`, the smallest normal
+  double, reads as 0, where `strtod` reads it exactly; an exponent beyond
+  511 is refused. Handing the digits and the exponent to `strtod` (as
+  `<digits>e<exponent>`, no decimal point, so no locale) would fix both.
 - `+[NSData dataWithContentsOfURL:]` reads an http URL with
   `-resourceDataUsingCache: YES`, so a second read of the same URL answers
   the first one's bytes; macOS reads it again.
