@@ -12,19 +12,16 @@ works.
 
 ## Carried
 
-114 fixes.  "Used by" names who needs it; "(none: …)" means no other
+111 fixes.  "Used by" names who needs it; "(none: …)" means no other
 repository holds a copy of the patch, only this one.
 
 | Fix | Project | Test | Pull request | Used by |
 | --- | --- | --- | --- | --- |
 | `autoreleased-return-value` | libobjc2 | test | [#426](https://github.com/gnustep/libobjc2/pull/426) closed unmerged | (none: ODataStore works around it) |
 | `block-imp-stride` | libobjc2 | test | not sent (libobjc2 takes no code written with LLMs) | (none: FreeCoreData's relationship setters use it from here) |
-| `predicate-secure-coding` | libs-base | test | [#969](https://github.com/gnustep/libs-base/pull/969) (issue [#766](https://github.com/gnustep/libs-base/issues/766)) | (none: FreeCoreData will use it from here) |
-| `subquery-of-nil` | libs-base | test | [#972](https://github.com/gnustep/libs-base/pull/972) | (none: FreeCoreData uses it from here) |
-| `arc4random-glibc` | libs-base | test | not sent yet | (none: every app built on the stack uses it from here, on glibc before 2.36 and on Windows; HomeRow's and UDCalc's shims are gone) |
+| `arc4random-glibc` | libs-base | test | [#974](https://github.com/gnustep/libs-base/pull/974) | (none: every app built on the stack uses it from here, on glibc before 2.36 and on Windows; HomeRow's and UDCalc's shims are gone) |
 | `framework-dll-install-build-dir` | tools-make | none (NOTES.md has the reproduction) | not sent yet | (none: UDCodeKit's Windows install uses it from here) |
-| `collection-copy-is-shallow` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
-| `methodsignature-thread-race` | libs-base | test | not sent yet | (none: FreeCloudKit's server asks each signature once before it serves meanwhile) |
+| `methodsignature-thread-race` | libs-base | test | [#977](https://github.com/gnustep/libs-base/pull/977) | (none: FreeCloudKit's server asks each signature once before it serves meanwhile) |
 | `formatter-keyed-attributes` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
 | `keyed-archive-value-classes` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
 | `nsdateformatter-settings` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`) | (none: ORMKit's apps use it from here) |
@@ -139,8 +136,10 @@ repository holds a copy of the patch, only this one.
 - Each is proven again on that day's master before it is sent: its test
   fails without it and its test directory passes with it.  libs-base runs
   GCC builds too (`gobjc` on Ubuntu 24.04, and the GCC 4.9.4 image), so a
-  libs-base fix is proven in one of those as well, with valgrind over its
-  suites; a Windows or XML fix is also proven on Windows (MSYS2 CLANG64,
+  libs-base fix is proven in one of those as well, with valgrind's leak
+  check (`--leak-check=full`) over its suites without and with it: no
+  memory errors, and no lost block whose stack reaches the code it
+  changes that was not lost before; a Windows or XML fix is also proven on Windows (MSYS2 CLANG64,
   whose libxml2 builds code that Ubuntu's 2.9 compiles out).
 - Upstream commits end with "Patch done with help of AI." and carry no
   Claude trailer; the pull request's description is the commit message.
@@ -192,7 +191,9 @@ repository holds a copy of the patch, only this one.
 | `nsbundle-windows-exe` | libs-base | [#964](https://github.com/gnustep/libs-base/pull/964) | merged as 4b3bda71d (2026-12-15) |
 | `bplist-collections-by-identity` | libs-base | [#948](https://github.com/gnustep/libs-base/pull/948) | merged as d9af1bf45 (2026-12-14) |
 | `bundle-load-and-return-error` | libs-base | [#811](https://github.com/gnustep/libs-base/pull/811) | merged as 4458f4925 (2026-10-09) |
+| `collection-copy-is-shallow` | libs-base | [#975](https://github.com/gnustep/libs-base/pull/975) | merged as 4ab35196a (2026-12-17) |
 | `compound-predicate-empty-format` | libs-base | [#928](https://github.com/gnustep/libs-base/pull/928) | merged as 0b7bde689 (2026-12-11) |
+| `copied-attribute-doc-leak` | libs-base | [#973](https://github.com/gnustep/libs-base/pull/973) | merged as 52d5de005 (2026-12-17) |
 | `constant-expression-copy` | libs-base | [#812](https://github.com/gnustep/libs-base/pull/812) | merged as a4453aaf9 (2026-10-09) |
 | `dateformatter-cell-behavior` | libs-base | [#813](https://github.com/gnustep/libs-base/pull/813) | merged as b7e4f0cc0 (2026-10-09) |
 | `decimal-plain-notation` | libs-base | [#814](https://github.com/gnustep/libs-base/pull/814) | merged as 810b3e9e0 (2026-10-09) |
@@ -225,6 +226,7 @@ repository holds a copy of the patch, only this one.
 | `predicate-matches-line-anchors` | libs-base | [#828](https://github.com/gnustep/libs-base/pull/828) | merged as edefd351f (2026-10-09) |
 | `predicate-nil-constant-format` | libs-base | [#845](https://github.com/gnustep/libs-base/pull/845) | merged as e88c4a03d (2026-10-14) |
 | `predicate-ordering-without-compare` | libs-base | [#946](https://github.com/gnustep/libs-base/pull/946) | merged as 7f80e67dd (2026-12-14) |
+| `predicate-secure-coding` | libs-base | [#969](https://github.com/gnustep/libs-base/pull/969) | merged as d941b010c (2026-12-17) |
 | `predicate-string-constant-format` | libs-base | [#951](https://github.com/gnustep/libs-base/pull/951) | merged as 05cc648a9 (2026-12-15) |
 | `predicate-string-escapes` | libs-base | [#970](https://github.com/gnustep/libs-base/pull/970) | merged as 19f2f9419 (2026-12-16) |
 | `predicate-string-ordering` | libs-base | [#971](https://github.com/gnustep/libs-base/pull/971) | merged as 4c196d41e (2026-12-16) |
@@ -233,6 +235,7 @@ repository holds a copy of the patch, only this one.
 | `selector-and-fetch-expressions` | libs-base | [#843](https://github.com/gnustep/libs-base/pull/843) | merged as a588655c9 (2026-10-13) |
 | `sortdescriptor-nil-first` | libs-base | [#831](https://github.com/gnustep/libs-base/pull/831) | merged as 29a6a7645 (2026-10-09) |
 | `string-diacritic-insensitive-search` | libs-base | [#832](https://github.com/gnustep/libs-base/pull/832) | merged as 2f74d2edd (2026-10-10) |
+| `subquery-of-nil` | libs-base | [#972](https://github.com/gnustep/libs-base/pull/972) | merged as f864e10d6 (2026-12-17) |
 | `thread-exit-after-atexit` | libs-base | [#947](https://github.com/gnustep/libs-base/pull/947) | merged as c76cb0304 (2026-12-14) |
 | `url-path-without-authority` | libs-base | [#950](https://github.com/gnustep/libs-base/pull/950) | merged as d6f982ad6 (2026-12-15) |
 | `urlprotocol-multipart-body` | libs-base | [#833](https://github.com/gnustep/libs-base/pull/833) | merged as 2f1bf1861 (2026-10-07) |

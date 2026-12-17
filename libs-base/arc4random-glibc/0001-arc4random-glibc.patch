@@ -1,4 +1,4 @@
-From 284939b2af603ac558a37b83b78ae2d580cbcdd6 Mon Sep 17 00:00:00 2001
+From 60ae8c3f003ee5dcc9216c8fdd36020c2bf6808b Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Tue, 13 Oct 2026 12:23:54 +0500
 Subject: [PATCH] Provide arc4random() and its companions where the C library
@@ -41,7 +41,7 @@ Patch done with help of AI.
  create mode 100644 Tests/base/Functions/arc4random.m
 
 diff --git a/Headers/Foundation/NSObjCRuntime.h b/Headers/Foundation/NSObjCRuntime.h
-index d30bb96..ddfa1fd 100644
+index d30bb962c..ddfa1fdd2 100644
 --- a/Headers/Foundation/NSObjCRuntime.h
 +++ b/Headers/Foundation/NSObjCRuntime.h
 @@ -38,6 +38,7 @@
@@ -54,7 +54,7 @@ index d30bb96..ddfa1fd 100644
  #include <limits.h>
 diff --git a/Headers/GNUstepBase/GSArc4Random.h b/Headers/GNUstepBase/GSArc4Random.h
 new file mode 100644
-index 0000000..3d72688
+index 000000000..3d72688e0
 --- /dev/null
 +++ b/Headers/GNUstepBase/GSArc4Random.h
 @@ -0,0 +1,54 @@
@@ -113,7 +113,7 @@ index 0000000..3d72688
 +
 +#endif /* __GSArc4Random_h_GNUSTEP_BASE_INCLUDE */
 diff --git a/Source/Additions/GNUmakefile b/Source/Additions/GNUmakefile
-index 8475e1e..717a1f6 100644
+index 1049d6112..a86a0052d 100644
 --- a/Source/Additions/GNUmakefile
 +++ b/Source/Additions/GNUmakefile
 @@ -31,6 +31,7 @@ include ../../config.mak
@@ -126,7 +126,7 @@ index 8475e1e..717a1f6 100644
  Additions_OBJC_FILES =\
 diff --git a/Source/Additions/GSArc4Random.c b/Source/Additions/GSArc4Random.c
 new file mode 100644
-index 0000000..9f3434f
+index 000000000..9f3434fcb
 --- /dev/null
 +++ b/Source/Additions/GSArc4Random.c
 @@ -0,0 +1,148 @@
@@ -279,10 +279,10 @@ index 0000000..9f3434f
 +
 +#endif /* GS_PROVIDES_ARC4RANDOM */
 diff --git a/Source/GNUmakefile b/Source/GNUmakefile
-index 01c199a..67a4502 100644
+index 9bc1a6113..8be22d69c 100644
 --- a/Source/GNUmakefile
 +++ b/Source/GNUmakefile
-@@ -124,6 +124,7 @@ libgnustep-base.def
+@@ -131,6 +131,7 @@ libgnustep-base.def
  
  GNUSTEPBASE_HEADERS = \
  GCObject.h \
@@ -292,7 +292,7 @@ index 01c199a..67a4502 100644
  GSVersionMacros.h \
 diff --git a/Tests/base/Functions/arc4random.m b/Tests/base/Functions/arc4random.m
 new file mode 100644
-index 0000000..ac46781
+index 000000000..ac46781f9
 --- /dev/null
 +++ b/Tests/base/Functions/arc4random.m
 @@ -0,0 +1,67 @@

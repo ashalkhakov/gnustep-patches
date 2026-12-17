@@ -1,4 +1,4 @@
-From 726fd142eae05f42092f562eb221d7953f6c1bea Mon Sep 17 00:00:00 2001
+From 6008feb2cc3bc08a89a9bb5123bd095430bb9b2d Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Tue, 20 Oct 2026 11:14:44 +0500
 Subject: [PATCH] NSDate: hash every date by its interval
@@ -29,10 +29,12 @@ as NSNumber's already did; nothing should depend on them.
 Tests/base/NSDate/hash.m checks that every two equal dates among
 NSDates, NSCalendarDates and a subclass made from a table of intervals
 hash alike, that a set of NSDates finds equal dates of the other
-classes, and that dates a millisecond apart hash apart; 3 of its 4
-checks failed before this change.
+classes, and that dates a millisecond apart hash apart.  Without the
+change 3 of its 4 checks fail on Windows, where dates are small
+objects, and 1 on Linux with GCC; with it they pass, and so do the
+NSDate and NSCalendarDate tests.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Patch done with help of AI.
 ---
  Source/GSPrivate.h       |   6 ++
  Source/NSDate.m          |   8 +--
@@ -42,10 +44,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  create mode 100644 Tests/base/NSDate/hash.m
 
 diff --git a/Source/GSPrivate.h b/Source/GSPrivate.h
-index e3bcdea6e..162fe3c9c 100644
+index 631ec87a7..f1e9bee43 100644
 --- a/Source/GSPrivate.h
 +++ b/Source/GSPrivate.h
-@@ -633,6 +633,12 @@ uint32_t
+@@ -648,6 +648,12 @@ uint32_t
  GSPrivateHash(uint32_t seed, const void *bytes, int length)
    GS_ATTRIB_PRIVATE;
  
@@ -59,10 +61,10 @@ index e3bcdea6e..162fe3c9c 100644
   * the hash state information pointed to by p0 and p1.
   * The hash state variables should have been initialised to zero before
 diff --git a/Source/NSDate.m b/Source/NSDate.m
-index a30e5a05e..d5d5a012a 100644
+index 6675c0739..ccd7cf8c7 100644
 --- a/Source/NSDate.m
 +++ b/Source/NSDate.m
-@@ -390,11 +390,7 @@ - (id) initWithCoder: (NSCoder*)coder
+@@ -407,11 +407,7 @@ - (id) initWithCoder: (NSCoder*)coder
  
  - (NSUInteger) hash
  {
@@ -75,7 +77,7 @@ index a30e5a05e..d5d5a012a 100644
  }
  
  - (NSComparisonResult) compare: (NSDate*)otherDate
-@@ -1700,7 +1696,7 @@ - (void) encodeWithCoder: (NSCoder*)coder
+@@ -1717,7 +1713,7 @@ - (void) encodeWithCoder: (NSCoder*)coder
  
  - (NSUInteger) hash
  {
@@ -118,7 +120,7 @@ index 549b2434e..58594aa0f 100644
  - (NSString*) stringValue
 diff --git a/Tests/base/NSDate/hash.m b/Tests/base/NSDate/hash.m
 new file mode 100644
-index 000000000..690b63fff
+index 000000000..fb340bda0
 --- /dev/null
 +++ b/Tests/base/NSDate/hash.m
 @@ -0,0 +1,127 @@
@@ -237,8 +239,8 @@ index 000000000..690b63fff
 +	RefDate		*r;
 +
 +	r = [[RefDate alloc] initWithTimeIntervalSinceReferenceDate: ti];
-+	[hashes addObject: [NSNumber numberWithUnsignedLong: [r hash]]];
-+	[hashes addObject: [NSNumber numberWithUnsignedLong:
++	[hashes addObject: [NSNumber numberWithUnsignedInteger: [r hash]]];
++	[hashes addObject: [NSNumber numberWithUnsignedInteger:
 +	  [[NSDate dateWithTimeIntervalSinceReferenceDate: -ti] hash]]];
 +	RELEASE(r);
 +      }

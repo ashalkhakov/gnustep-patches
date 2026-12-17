@@ -1,4 +1,4 @@
-From 707a5f07684facfca483b91993716f45dbead401 Mon Sep 17 00:00:00 2001
+From 9fffd67ee158038021055e1e12289a5deec97024 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Wed, 21 Oct 2026 17:41:55 +0500
 Subject: [PATCH] KVO keeps the value a nested key path is observed on
@@ -18,7 +18,11 @@ The key observer now retains the value while the rest of the key path
 is observed on it, and lets it go when that observation is detached.
 On OS X the same bindings work.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Tests/base/NSKVOSupport/nestedComputedValue.m: without the change 2 of
+its 5 checks fail, and under valgrind it reports memory errors and
+crashes; with it they pass, and so do the NSKVOSupport tests.
+
+Patch done with help of AI.
 ---
  Source/NSKVOInternal.h                        |   3 +
  Source/NSKVOSupport.m                         |   4 +
@@ -27,7 +31,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  create mode 100644 Tests/base/NSKVOSupport/nestedComputedValue.m
 
 diff --git a/Source/NSKVOInternal.h b/Source/NSKVOInternal.h
-index 49a6e21be..a154bdc16 100644
+index c734e3f3e..ca4c5ee49 100644
 --- a/Source/NSKVOInternal.h
 +++ b/Source/NSKVOInternal.h
 @@ -75,6 +75,7 @@
@@ -48,7 +52,7 @@ index 49a6e21be..a154bdc16 100644
  @property (nonatomic, assign) id                     	object;
  @property (nonatomic, copy) NSString                	*key;
 diff --git a/Source/NSKVOSupport.m b/Source/NSKVOSupport.m
-index f0916cdca..35fe97166 100644
+index 28d40ef28..0d6d7696f 100644
 --- a/Source/NSKVOSupport.m
 +++ b/Source/NSKVOSupport.m
 @@ -71,6 +71,7 @@ @implementation _NSKVOKeyObserver
@@ -67,7 +71,7 @@ index f0916cdca..35fe97166 100644
    [_affectedObservers release];
    [super dealloc];
  }
-@@ -631,6 +633,7 @@ - (BOOL) isEmpty
+@@ -659,6 +661,7 @@ - (BOOL) isEmpty
        return;
      }
  
@@ -75,7 +79,7 @@ index f0916cdca..35fe97166 100644
    if (_registersObservationsItself(value))
      {
        _NSKVOForwardingRelay *relay;
-@@ -664,6 +667,7 @@ - (BOOL) isEmpty
+@@ -692,6 +695,7 @@ - (BOOL) isEmpty
        _removeKeyObserver(keyObserver.restOfKeypathObserver);
        keyObserver.restOfKeypathObserver = nil;
      }

@@ -1,4 +1,4 @@
-From 6ebfda089bbeea58c4bedd44348f53c973cb4f09 Mon Sep 17 00:00:00 2001
+From 75762fd36ce305582aabae308bcbcb1b47229dc8 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Mon, 19 Oct 2026 17:47:26 +0000
 Subject: [PATCH] NSDate: keep intervals a small date cannot hold in a heap
@@ -39,9 +39,12 @@ Tests/base/NSDate/roundtrip.m checks a table of intervals around the
 edges of the encoding, 100000 random bit patterns and 100000 random
 dates (fixed seed) for an exact round trip through the accessors,
 keyed and unkeyed archiving, -isEqual:, -compare: and -hash against a
-date that is not a small one; 8 of its tests failed before this change.
+date that is not a small one.  Without the change 8 of its 11 checks
+fail on Windows; with it they pass, and so do the NSDate and
+NSKeyedArchiver tests.  GCC's runtime has no small objects, so there
+they pass either way.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Patch done with help of AI.
 ---
  Source/NSDate.m               |  64 ++++++++++---
  Tests/base/NSDate/roundtrip.m | 176 ++++++++++++++++++++++++++++++++++
@@ -49,7 +52,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  create mode 100644 Tests/base/NSDate/roundtrip.m
 
 diff --git a/Source/NSDate.m b/Source/NSDate.m
-index 6675c07..72b0d93 100644
+index 6675c0739..72b0d933a 100644
 --- a/Source/NSDate.m
 +++ b/Source/NSDate.m
 @@ -97,25 +97,23 @@
@@ -167,7 +170,7 @@ index 6675c07..72b0d93 100644
  static NSString*
 diff --git a/Tests/base/NSDate/roundtrip.m b/Tests/base/NSDate/roundtrip.m
 new file mode 100644
-index 0000000..1563eec
+index 000000000..1563eec21
 --- /dev/null
 +++ b/Tests/base/NSDate/roundtrip.m
 @@ -0,0 +1,176 @@
