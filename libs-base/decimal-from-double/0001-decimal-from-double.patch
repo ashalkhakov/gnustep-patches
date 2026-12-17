@@ -1,0 +1,83 @@
+From 7cce6a7bb6496df2f8eaecee35db3d3c2a1ca347 Mon Sep 17 00:00:00 2001
+From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
+Date: Thu, 17 Dec 2026 13:56:51 +0000
+Subject: [PATCH] NSDecimalNumber: a decimal made of a double keeps sixteen
+ digits
+
+-initWithDouble:, +numberWithDouble: and so -[NSNumber decimalValue]
+wrote the double with %g, six significant digits, before reading it as
+a decimal: 123456.789 became 123457, and rounding it to cents gave
+123457 rather than 123456.79.  macOS keeps sixteen significant digits
+(1.2345678901234567 becomes 1.234567890123457), as %.16g does, and as
+-[NSNumber stringValue] already writes a double here.
+
+A float keeps %g: macOS gives a float's exact binary expansion there,
+which is another change.
+
+NSDecimalNumber/fromDouble.m fails 4 of its 6 checks without the change
+and passes with it.
+
+Patch done with help of AI.
+---
+ Source/NSDecimalNumber.m                |  2 +-
+ Tests/base/NSDecimalNumber/fromDouble.m | 35 +++++++++++++++++++++++++
+ 2 files changed, 36 insertions(+), 1 deletion(-)
+ create mode 100644 Tests/base/NSDecimalNumber/fromDouble.m
+
+diff --git a/Source/NSDecimalNumber.m b/Source/NSDecimalNumber.m
+index d840232..a1634bb 100644
+--- a/Source/NSDecimalNumber.m
++++ b/Source/NSDecimalNumber.m
+@@ -402,7 +402,7 @@ static NSDecimalNumber *one;
+ 		DESTROY(self);
+ 		return (v < 0.0) ? RETAIN(minNumber) : RETAIN(maxNumber);
+ 	      }
+-	    s = [[NSString alloc] initWithFormat: @"%g"
++	    s = [[NSString alloc] initWithFormat: @"%.16g"
+ 				  locale: GSPrivateDefaultLocale(), v];
+ 	    self = [self initWithString: s];
+ 	    RELEASE(s);
+diff --git a/Tests/base/NSDecimalNumber/fromDouble.m b/Tests/base/NSDecimalNumber/fromDouble.m
+new file mode 100644
+index 0000000..c2b4878
+--- /dev/null
++++ b/Tests/base/NSDecimalNumber/fromDouble.m
+@@ -0,0 +1,35 @@
++#import <Foundation/Foundation.h>
++#import "Testing.h"
++
++/* A decimal number made of a double keeps its digits, as on macOS:
++   sixteen significant digits. */
++
++int main(void)
++{
++  START_SET("NSDecimalNumber from a double")
++  NSDecimalNumberHandler	*cents;
++  NSDecimalNumber		*n;
++  NSDecimal			d;
++
++  PASS_EQUAL([[NSDecimalNumber numberWithDouble: 123456.789] stringValue],
++    @"123456.789", "a double's digits are kept")
++  n = AUTORELEASE([[NSDecimalNumber alloc] initWithDouble: 1.2345678901234567]);
++  PASS_EQUAL([n stringValue], @"1.234567890123457",
++    "a double keeps sixteen significant digits")
++  d = [[NSNumber numberWithDouble: 123456.789] decimalValue];
++  PASS_EQUAL(NSDecimalString(&d, nil), @"123456.789",
++    "an NSNumber's -decimalValue keeps them")
++  d = [[NSNumber numberWithDouble: 0.1] decimalValue];
++  PASS_EQUAL(NSDecimalString(&d, nil), @"0.1",
++    "0.1 is 0.1, not its binary expansion")
++  PASS_EQUAL([[NSDecimalNumber numberWithDouble: 1e21] stringValue],
++    @"1000000000000000000000", "a large double is whole")
++  cents = [NSDecimalNumberHandler decimalNumberHandlerWithRoundingMode:
++    NSRoundPlain scale: 2 raiseOnExactness: NO raiseOnOverflow: NO
++    raiseOnUnderflow: NO raiseOnDivideByZero: NO];
++  n = AUTORELEASE([[NSDecimalNumber alloc] initWithDouble: 123456.789]);
++  PASS_EQUAL([[n decimalNumberByRoundingAccordingToBehavior: cents]
++    stringValue], @"123456.79", "rounded to cents, not to 123457")
++  END_SET("NSDecimalNumber from a double")
++  return 0;
++}
+-- 
+2.43.0
+
