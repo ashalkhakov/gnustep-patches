@@ -12,7 +12,7 @@ works.
 
 ## Carried
 
-114 fixes.  "Used by" names who needs it; "(none: …)" means no other
+115 fixes.  "Used by" names who needs it; "(none: …)" means no other
 repository holds a copy of the patch, only this one.
 
 | Fix | Project | Test | Pull request | Used by |
@@ -21,6 +21,7 @@ repository holds a copy of the patch, only this one.
 | `block-imp-stride` | libobjc2 | test | not sent (libobjc2 takes no code written with LLMs) | (none: FreeCoreData's relationship setters use it from here) |
 | `predicate-secure-coding` | libs-base | test | [#969](https://github.com/gnustep/libs-base/pull/969) (issue [#766](https://github.com/gnustep/libs-base/issues/766)) | (none: FreeCoreData will use it from here) |
 | `subquery-of-nil` | libs-base | test | [#972](https://github.com/gnustep/libs-base/pull/972) | (none: FreeCoreData uses it from here) |
+| `copied-attribute-doc-leak` | libs-base | none (valgrind's leak check on NSXMLNode/copyInsert.m) | [#973](https://github.com/gnustep/libs-base/pull/973) | (none: every app that copies an attribute into an element uses it from here) |
 | `arc4random-glibc` | libs-base | test | not sent yet | (none: every app built on the stack uses it from here, on glibc before 2.36 and on Windows; HomeRow's and UDCalc's shims are gone) |
 | `framework-dll-install-build-dir` | tools-make | none (NOTES.md has the reproduction) | not sent yet | (none: UDCodeKit's Windows install uses it from here) |
 | `collection-copy-is-shallow` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
@@ -139,8 +140,10 @@ repository holds a copy of the patch, only this one.
 - Each is proven again on that day's master before it is sent: its test
   fails without it and its test directory passes with it.  libs-base runs
   GCC builds too (`gobjc` on Ubuntu 24.04, and the GCC 4.9.4 image), so a
-  libs-base fix is proven in one of those as well, with valgrind over its
-  suites; a Windows or XML fix is also proven on Windows (MSYS2 CLANG64,
+  libs-base fix is proven in one of those as well, with valgrind's leak
+  check (`--leak-check=full`) over its suites without and with it: no
+  memory errors, and no lost block whose stack reaches the code it
+  changes that was not lost before; a Windows or XML fix is also proven on Windows (MSYS2 CLANG64,
   whose libxml2 builds code that Ubuntu's 2.9 compiles out).
 - Upstream commits end with "Patch done with help of AI." and carry no
   Claude trailer; the pull request's description is the commit message.
