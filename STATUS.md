@@ -12,7 +12,7 @@ works.
 
 ## Carried
 
-115 fixes.  "Used by" names who needs it; "(none: …)" means no other
+114 fixes.  "Used by" names who needs it; "(none: …)" means no other
 repository holds a copy of the patch, only this one.
 
 | Fix | Project | Test | Pull request | Used by |
@@ -21,7 +21,6 @@ repository holds a copy of the patch, only this one.
 | `block-imp-stride` | libobjc2 | test | not sent (libobjc2 takes no code written with LLMs) | (none: FreeCoreData's relationship setters use it from here) |
 | `predicate-secure-coding` | libs-base | test | [#969](https://github.com/gnustep/libs-base/pull/969) (issue [#766](https://github.com/gnustep/libs-base/issues/766)) | (none: FreeCoreData will use it from here) |
 | `subquery-of-nil` | libs-base | test | [#972](https://github.com/gnustep/libs-base/pull/972) | (none: FreeCoreData uses it from here) |
-| `copied-attribute-doc-leak` | libs-base | none (valgrind's leak check on NSXMLNode/copyInsert.m) | [#973](https://github.com/gnustep/libs-base/pull/973) | (none: every app that copies an attribute into an element uses it from here) |
 | `arc4random-glibc` | libs-base | test | not sent yet | (none: every app built on the stack uses it from here, on glibc before 2.36 and on Windows; HomeRow's and UDCalc's shims are gone) |
 | `framework-dll-install-build-dir` | tools-make | none (NOTES.md has the reproduction) | not sent yet | (none: UDCodeKit's Windows install uses it from here) |
 | `collection-copy-is-shallow` | libs-base | test | not sent yet | (none: FreeCoreData uses it from here) |
@@ -196,6 +195,7 @@ repository holds a copy of the patch, only this one.
 | `bplist-collections-by-identity` | libs-base | [#948](https://github.com/gnustep/libs-base/pull/948) | merged as d9af1bf45 (2026-12-14) |
 | `bundle-load-and-return-error` | libs-base | [#811](https://github.com/gnustep/libs-base/pull/811) | merged as 4458f4925 (2026-10-09) |
 | `compound-predicate-empty-format` | libs-base | [#928](https://github.com/gnustep/libs-base/pull/928) | merged as 0b7bde689 (2026-12-11) |
+| `copied-attribute-doc-leak` | libs-base | [#973](https://github.com/gnustep/libs-base/pull/973) | merged as 52d5de005 (2026-12-17) |
 | `constant-expression-copy` | libs-base | [#812](https://github.com/gnustep/libs-base/pull/812) | merged as a4453aaf9 (2026-10-09) |
 | `dateformatter-cell-behavior` | libs-base | [#813](https://github.com/gnustep/libs-base/pull/813) | merged as b7e4f0cc0 (2026-10-09) |
 | `decimal-plain-notation` | libs-base | [#814](https://github.com/gnustep/libs-base/pull/814) | merged as 810b3e9e0 (2026-10-09) |
