@@ -1,4 +1,4 @@
-From 828ec755f98711dedd3be184bca54b39e8920c23 Mon Sep 17 00:00:00 2001
+From 4c123017abc86a10b2c8c483c7a63508d3fc905d Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Mon, 19 Oct 2026 17:14:08 +0000
 Subject: [PATCH] Read and write a formatter's settings in a keyed archive as
@@ -24,36 +24,42 @@ written in, so they are read for a 10.0 formatter only; NS.decimal no
 longer pins "." over a de_DE locale.  NSDateFormatter reads NS.format and
 NS.natural for a 10.0 formatter.
 
-Writing: NS.attributes holds what differs from a new formatter with the
-same locale and style, as macOS writes what was set, with
-formatterBehavior and allowsFloats always, and a BOOL as a boolean; the
-10.0 keys are written too.  A 10.0 formatter writes what macOS writes
-for one (dateFormat_10_0 for a date formatter).
+Writing: each formatter keeps what was set on it, as macOS does, and
+NS.attributes holds that: a setting is written as it was set, whatever
+its value, a setting set to nil is not written, a date style forgets a
+format set before it, and a number style is set only when it changes.
+formatterBehavior and allowsFloats are always written, and a BOOL as a
+boolean; the 10.0 keys are written too.  A 10.0 formatter writes what
+macOS writes for one (dateFormat_10_0 for a date formatter).  A copy
+keeps the settings, and a copied date formatter now retains its time
+zone.
 
 The keys, values and types are those macOS 15 archives.
 Tests/base/NSNumberFormatter/keyedAttributes.m and
 Tests/base/NSDateFormatter/keyedAttributes.m read archives of that shape,
 and check what is written and read back; every check also passes on
-macOS.  Without the change 20 of the 27 number checks and 15 of the 21
-date checks fail.
+macOS.  Without the change 24 of the 34 number checks and 20 of the 27
+date checks fail, and under valgrind the date test reports memory
+errors and crashes; with it they pass, and so do the NSDateFormatter,
+NSNumberFormatter and NSKeyedArchiver tests.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Patch done with help of AI.
 ---
- Source/GSPrivate.h                            |  17 ++
- Source/NSDateFormatter.m                      |  79 ++++++
- Source/NSFormatter.m                          | 114 ++++++++
- Source/NSNumberFormatter.m                    | 265 +++++++++++++-----
- Tests/base/NSDateFormatter/keyedAttributes.m  | 204 ++++++++++++++
- .../base/NSNumberFormatter/keyedAttributes.m  | 235 ++++++++++++++++
- 6 files changed, 845 insertions(+), 69 deletions(-)
+ Source/GSPrivate.h                            |  15 +
+ Source/NSDateFormatter.m                      | 135 ++++++-
+ Source/NSFormatter.m                          |  65 ++++
+ Source/NSNumberFormatter.m                    | 329 ++++++++++++++----
+ Tests/base/NSDateFormatter/keyedAttributes.m  | 248 +++++++++++++
+ .../base/NSNumberFormatter/keyedAttributes.m  | 281 +++++++++++++++
+ 6 files changed, 999 insertions(+), 74 deletions(-)
  create mode 100644 Tests/base/NSDateFormatter/keyedAttributes.m
  create mode 100644 Tests/base/NSNumberFormatter/keyedAttributes.m
 
 diff --git a/Source/GSPrivate.h b/Source/GSPrivate.h
-index bd9a476..f173d64 100644
+index 631ec87a7..55eb13bac 100644
 --- a/Source/GSPrivate.h
 +++ b/Source/GSPrivate.h
-@@ -31,6 +31,7 @@
+@@ -32,6 +32,7 @@
  @class	_GSInsensitiveDictionary;
  @class	_GSMutableInsensitiveDictionary;
  
@@ -61,7 +67,7 @@ index bd9a476..f173d64 100644
  @class	NSNotification;
  @class	NSPointerArray;
  @class	NSRecursiveLock;
-@@ -486,6 +487,22 @@ typedef NSRange (*GSRSFunc)(id, id, unsigned, NSRange);
+@@ -505,6 +506,20 @@ typedef NSRange (*GSRSFunc)(id, id, unsigned, NSRange);
  GSRSFunc
  GSPrivateRangeOfString(NSString *receiver, NSString *target) GS_ATTRIB_PRIVATE;
  
@@ -72,23 +78,31 @@ index bd9a476..f173d64 100644
 +GSPrivateSetFormatterAttributes(NSFormatter *formatter,
 +  NSDictionary *attributes, NSArray *first) GS_ATTRIB_PRIVATE;
 +
-+/* Returns the properties of a formatter that differ from those of a
-+ * reference formatter, for the NS.attributes dictionary of a keyed
-+ * archive: the keys in first are given to the reference as they are
-+ * compared, the rest are only compared.
++/* Keeps value as what was set for key in a formatter's settings, the
++ * NS.attributes dictionary of a keyed archive; nil removes the key.
 + */
-+NSMutableDictionary *
-+GSPrivateFormatterAttributes(NSFormatter *formatter, NSFormatter *reference,
-+  NSArray *first, NSArray *keys) GS_ATTRIB_PRIVATE;
++void
++GSPrivateFormatterRecord(NSMutableDictionary **settings, NSString *key,
++  id value) GS_ATTRIB_PRIVATE;
 +
  /* Function to return the hash value for a small integer (used by NSNumber).
   */
  unsigned
 diff --git a/Source/NSDateFormatter.m b/Source/NSDateFormatter.m
-index e35ed6c..c3b8924 100644
+index e35ed6cbe..522bc1d06 100644
 --- a/Source/NSDateFormatter.m
 +++ b/Source/NSDateFormatter.m
-@@ -42,9 +42,11 @@
+@@ -31,7 +31,8 @@
+   NSDateFormatterStyle	_timeStyle; \
+   NSDateFormatterStyle	_dateStyle; \
+   void      		*_formatter; \
+-  BOOL			_relative
++  BOOL			_relative; \
++  NSMutableDictionary	*_settings
+ 
+ #define	EXPOSE_NSDateFormatter_IVARS	1
+ #import "common.h"
+@@ -42,9 +43,11 @@
  #import "Foundation/NSCalendarDate.h"
  #import "Foundation/NSLocale.h"
  #import "Foundation/NSTimeZone.h"
@@ -100,7 +114,24 @@ index e35ed6c..c3b8924 100644
  
  #if defined(HAVE_UNICODE_UDAT_H) && defined(HAVE_UNICODE_UDATPG_H)
  #define id id_ucal
-@@ -213,6 +215,51 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
+@@ -128,6 +131,8 @@ - (id) copyWithZone: (NSZone*)zone
+     {
+       GS_COPY_INTERNAL(o, zone)
+       IF_NO_ARC(RETAIN(GSIVar(o,_locale));)
++      IF_NO_ARC(RETAIN(GSIVar(o,_tz));)
++      GSIVar(o,_settings) = [internal->_settings mutableCopyWithZone: zone];
+ #if GS_USE_ICU == 1
+       {
+         UErrorCode err = U_ZERO_ERROR;
+@@ -198,6 +203,7 @@ - (void) dealloc
+     {
+       RELEASE(internal->_locale);
+       RELEASE(internal->_tz);
++      RELEASE(internal->_settings);
+ #if GS_USE_ICU == 1
+       udat_close(internal->_formatter);
+ #endif
+@@ -213,6 +219,37 @@ - (NSString*) editingStringForObjectValue: (id)anObject
  
  - (void) encodeWithCoder: (NSCoder*)aCoder
  {
@@ -121,26 +152,12 @@ index e35ed6c..c3b8924 100644
 +        }
 +      else
 +        {
-+          NSDateFormatter	*reference;
-+
 +          behavior = NSDateFormatterBehavior10_4;
-+          reference = AUTORELEASE([NSDateFormatter new]);
-+          [reference setFormatterBehavior: behavior];
-+          attributes = GSPrivateFormatterAttributes(self, reference,
-+            [NSArray arrayWithObjects: @"locale", @"calendar", @"timeZone",
-+              @"dateStyle", @"timeStyle", nil],
-+            [NSArray arrayWithObjects: @"dateFormat", @"lenient",
-+              @"doesRelativeDateFormatting", @"generatesCalendarDates",
-+              @"twoDigitStartDate", @"defaultDate", @"gregorianStartDate",
-+              @"AMSymbol", @"PMSymbol", @"eraSymbols", @"longEraSymbols",
-+              @"monthSymbols", @"shortMonthSymbols", @"veryShortMonthSymbols",
-+              @"standaloneMonthSymbols", @"shortStandaloneMonthSymbols",
-+              @"veryShortStandaloneMonthSymbols", @"weekdaySymbols",
-+              @"shortWeekdaySymbols", @"veryShortWeekdaySymbols",
-+              @"standaloneWeekdaySymbols", @"shortStandaloneWeekdaySymbols",
-+              @"veryShortStandaloneWeekdaySymbols", @"quarterSymbols",
-+              @"shortQuarterSymbols", @"standaloneQuarterSymbols",
-+              @"shortStandaloneQuarterSymbols", nil]);
++          attributes = [NSMutableDictionary dictionary];
++          if (nil != internal->_settings)
++            {
++              [attributes addEntriesFromDictionary: internal->_settings];
++            }
 +        }
 +      [attributes setObject: [NSNumber numberWithUnsignedInteger: behavior]
 +                     forKey: @"formatterBehavior"];
@@ -152,7 +169,7 @@ index e35ed6c..c3b8924 100644
    [aCoder encodeValuesOfObjCTypes: "@C", &_dateFormat, &_allowsNaturalLanguage];
  }
  
-@@ -276,6 +323,38 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
+@@ -276,6 +313,38 @@ - (id) initWithCoder: (NSCoder*)aCoder
    NSString	*fmt;
    BOOL		nl;
  
@@ -191,19 +208,317 @@ index e35ed6c..c3b8924 100644
    [aCoder decodeValuesOfObjCTypes: "@C", &fmt, &nl];
    return [self initWithDateFormat: AUTORELEASE(fmt) allowNaturalLanguage: nl];
  }
+@@ -288,6 +357,7 @@ - (id) initWithDateFormat: (NSString*)format
+     return nil;
+ 
+   [self setDateFormat: format];
++  DESTROY(internal->_settings);
+   _allowsNaturalLanguage = flag;
+   internal->_behavior = NSDateFormatterBehavior10_0;
+   return self;
+@@ -346,6 +416,8 @@ - (BOOL) generatesCalendarDates
+ 
+ - (void) setGeneratesCalendarDates: (BOOL)flag
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"generatesCalendarDates",
++    [NSNumber numberWithBool: flag]);
+   return; // FIXME
+ }
+ 
+@@ -360,6 +432,8 @@ - (BOOL) isLenient
+ 
+ - (void) setLenient: (BOOL)flag
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"lenient",
++    [NSNumber numberWithBool: flag]);
+ #if GS_USE_ICU == 1
+   udat_setLenient (internal->_formatter, flag);
+ #else
+@@ -447,6 +521,7 @@ - (BOOL) getObjectValue: (out id*) obj
+ 
+ - (void) setDateFormat: (NSString*)string
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"dateFormat", string);
+   ASSIGNCOPY(_dateFormat, string);
+   [self _resetUDateFormat];
+ }
+@@ -458,6 +533,8 @@ - (NSDateFormatterStyle) dateStyle
+ 
+ - (void) setDateStyle: (NSDateFormatterStyle)style
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"dateStyle",
++    [NSNumber numberWithInteger: style]);
+   internal->_dateStyle = style;
+   [self setDateFormat: nil];
+ }
+@@ -469,6 +546,8 @@ - (NSDateFormatterStyle) timeStyle
+ 
+ - (void) setTimeStyle: (NSDateFormatterStyle)style
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"timeStyle",
++    [NSNumber numberWithInteger: style]);
+   internal->_timeStyle = style;
+   [self setDateFormat: nil];
+ }
+@@ -483,14 +562,15 @@ - (void) setCalendar: (NSCalendar*)calendar
+   NSMutableDictionary	*dict;
+   NSLocale 		*locale;
+   
++  GSPrivateFormatterRecord(&internal->_settings, @"calendar", calendar);
++
+   dict = [[NSLocale componentsFromLocaleIdentifier:
+     [internal->_locale localeIdentifier]] mutableCopy];
+   [dict setValue: calendar forKey: NSLocaleCalendar];
+   locale = [[NSLocale alloc] initWithLocaleIdentifier:
+     [NSLocale localeIdentifierFromComponents: dict]];
+-  [self setLocale: locale];
+-  /* Don't have to use udat_setCalendar here because -setLocale: will take care
+-     of setting the calendar when it resets the formatter. */
++  ASSIGN(internal->_locale, locale);
++  [self _resetUDateFormat];
+   RELEASE(locale);
+   RELEASE(dict);
+ }
+@@ -502,6 +582,7 @@ - (NSDate*) defaultDate
+ 
+ - (void) setDefaultDate: (NSDate*)date
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"defaultDate", date);
+   return; // FIXME
+ }
+ 
+@@ -512,6 +593,11 @@ - (NSLocale*) locale
+ 
+ - (void) setLocale: (NSLocale*)locale
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"locale", locale);
++  if (nil == locale)
++    {
++      locale = [NSLocale currentLocale];
++    }
+   if (locale == internal->_locale)
+     return;
+   RELEASE(internal->_locale);
+@@ -526,6 +612,11 @@ - (NSTimeZone*) timeZone
+ 
+ - (void) setTimeZone: (NSTimeZone*)tz
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"timeZone", tz);
++  if (nil == tz)
++    {
++      tz = [NSTimeZone defaultTimeZone];
++    }
+   if (tz == internal->_tz)
+     return;
+   RELEASE(internal->_tz);
+@@ -547,6 +638,7 @@ - (NSDate*) twoDigitStartDate
+ 
+ - (void) setTwoDigitStartDate: (NSDate*)date
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"twoDigitStartDate", date);
+ #if GS_USE_ICU == 1
+   UErrorCode err = U_ZERO_ERROR;
+   udat_set2DigitYearStart (internal->_formatter,
+@@ -571,6 +663,7 @@ - (NSString*) AMSymbol
+ 
+ - (void) setAMSymbol: (NSString*) string
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"AMSymbol", string);
+   return;
+ }
+ 
+@@ -587,6 +680,7 @@ - (NSString*) PMSymbol
+ 
+ - (void) setPMSymbol: (NSString*)string
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"PMSymbol", string);
+   return;
+ }
+ 
+@@ -601,6 +695,7 @@ - (NSArray*) weekdaySymbols
+ 
+ - (void) setWeekdaySymbols: (NSArray*)array
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"weekdaySymbols", array);
+ #if GS_USE_ICU == 1
+   [self _setSymbols: array : UDAT_WEEKDAYS];
+ #else
+@@ -619,6 +714,8 @@ - (NSArray*) shortWeekdaySymbols
+ 
+ - (void) setShortWeekdaySymbols: (NSArray*)array
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"shortWeekdaySymbols",
++    array);
+ #if GS_USE_ICU == 1
+   [self _setSymbols: array : UDAT_SHORT_WEEKDAYS];
+ #else
+@@ -637,6 +734,7 @@ - (NSArray*) monthSymbols
+ 
+ - (void) setMonthSymbols: (NSArray*)array
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"monthSymbols", array);
+ #if GS_USE_ICU == 1
+   [self _setSymbols: array : UDAT_MONTHS];
+ #else
+@@ -655,6 +753,7 @@ - (NSArray*) shortMonthSymbols
+ 
+ - (void) setShortMonthSymbols: (NSArray*)array
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"shortMonthSymbols", array);
+ #if GS_USE_ICU == 1
+   [self _setSymbols: array : UDAT_SHORT_MONTHS];
+ #else
+@@ -673,6 +772,7 @@ - (NSArray*) eraSymbols
+ 
+ - (void) setEraSymbols: (NSArray*)array
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"eraSymbols", array);
+ #if GS_USE_ICU == 1
+   [self _setSymbols: array : UDAT_ERAS];
+ #else
+@@ -687,6 +787,7 @@ - (NSDate*) gregorianStartDate
+ 
+ - (void) setGregorianStartDate: (NSDate*)date
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"gregorianStartDate", date);
+   return;
+ }
+ 
+@@ -701,6 +802,7 @@ - (NSArray*) longEraSymbols
+ 
+ - (void) setLongEraSymbols: (NSArray*)array
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"longEraSymbols", array);
+ #if GS_USE_ICU == 1
+   [self _setSymbols: array : UDAT_ERA_NAMES];
+ #else
+@@ -720,6 +822,7 @@ - (NSArray*) quarterSymbols
+ 
+ - (void) setQuarterSymbols: (NSArray*)array
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"quarterSymbols", array);
+ #if GS_USE_ICU == 1
+   [self _setSymbols: array : UDAT_QUARTERS];
+ #else
+@@ -738,6 +841,8 @@ - (NSArray*) shortQuarterSymbols
+ 
+ - (void) setShortQuarterSymbols: (NSArray*)array
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"shortQuarterSymbols",
++    array);
+ #if GS_USE_ICU == 1
+   [self _setSymbols: array : UDAT_SHORT_QUARTERS];
+ #else
+@@ -756,6 +861,8 @@ - (NSArray*) standaloneQuarterSymbols
+ 
+ - (void) setStandaloneQuarterSymbols: (NSArray*)array
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"standaloneQuarterSymbols",
++    array);
+ #if GS_USE_ICU == 1
+   [self _setSymbols: array : UDAT_STANDALONE_QUARTERS];
+ #else
+@@ -774,6 +881,8 @@ - (NSArray*) shortStandaloneQuarterSymbols
+ 
+ - (void) setShortStandaloneQuarterSymbols: (NSArray*)array
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"shortStandaloneQuarterSymbols",
++    array);
+ #if GS_USE_ICU == 1
+   [self _setSymbols: array : UDAT_STANDALONE_SHORT_QUARTERS];
+ #else
+@@ -792,6 +901,8 @@ - (NSArray*) shortStandaloneMonthSymbols
+ 
+ - (void) setShortStandaloneMonthSymbols: (NSArray*)array
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"shortStandaloneMonthSymbols",
++    array);
+ #if GS_USE_ICU == 1
+   [self _setSymbols: array : UDAT_STANDALONE_SHORT_MONTHS];
+ #else
+@@ -810,6 +921,8 @@ - (NSArray*) standaloneMonthSymbols
+ 
+ - (void) setStandaloneMonthSymbols: (NSArray*)array
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"standaloneMonthSymbols",
++    array);
+ #if GS_USE_ICU == 1
+   [self _setSymbols: array : UDAT_STANDALONE_MONTHS];
+ #else
+@@ -828,6 +941,8 @@ - (NSArray*) veryShortMonthSymbols
+ 
+ - (void) setVeryShortMonthSymbols: (NSArray*)array
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"veryShortMonthSymbols",
++    array);
+ #if GS_USE_ICU == 1
+   [self _setSymbols: array : UDAT_NARROW_MONTHS];
+ #else
+@@ -846,6 +961,8 @@ - (NSArray*) veryShortStandaloneMonthSymbols
+ 
+ - (void) setVeryShortStandaloneMonthSymbols: (NSArray*)array
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"veryShortStandaloneMonthSymbols",
++    array);
+ #if GS_USE_ICU == 1
+   [self _setSymbols: array : UDAT_STANDALONE_NARROW_MONTHS];
+ #else
+@@ -864,6 +981,8 @@ - (NSArray*) shortStandaloneWeekdaySymbols
+ 
+ - (void) setShortStandaloneWeekdaySymbols: (NSArray*)array
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"shortStandaloneWeekdaySymbols",
++    array);
+ #if GS_USE_ICU == 1
+   [self _setSymbols: array : UDAT_STANDALONE_SHORT_WEEKDAYS];
+ #else
+@@ -882,6 +1001,8 @@ - (NSArray*) standaloneWeekdaySymbols
+ 
+ - (void) setStandaloneWeekdaySymbols: (NSArray*)array
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"standaloneWeekdaySymbols",
++    array);
+ #if GS_USE_ICU == 1
+   [self _setSymbols: array : UDAT_STANDALONE_WEEKDAYS];
+ #else
+@@ -900,6 +1021,8 @@ - (NSArray*) veryShortWeekdaySymbols
+ 
+ - (void) setVeryShortWeekdaySymbols: (NSArray*)array
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"veryShortWeekdaySymbols",
++    array);
+ #if GS_USE_ICU == 1
+   [self _setSymbols: array : UDAT_SHORT_WEEKDAYS];
+ #else
+@@ -918,6 +1041,8 @@ - (NSArray*) veryShortStandaloneWeekdaySymbols
+ 
+ - (void) setVeryShortStandaloneWeekdaySymbols: (NSArray*)array
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"veryShortStandaloneWeekdaySymbols",
++    array);
+ #if GS_USE_ICU == 1
+   [self _setSymbols: array : UDAT_STANDALONE_NARROW_WEEKDAYS];
+ #else
+@@ -982,6 +1107,8 @@ - (BOOL) doesRelativeDateFormatting
+ 
+ - (void) setDoesRelativeDateFormatting: (BOOL)flag
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"doesRelativeDateFormatting",
++    [NSNumber numberWithBool: flag]);
+   internal->_relative = (flag ? YES : NO);
+ }
+ @end
 diff --git a/Source/NSFormatter.m b/Source/NSFormatter.m
-index 465b472..f9e9104 100644
+index 465b47224..5567cda0d 100644
 --- a/Source/NSFormatter.m
 +++ b/Source/NSFormatter.m
-@@ -26,6 +26,120 @@
+@@ -26,6 +26,71 @@
  
  #import "common.h"
  #import "Foundation/NSFormatter.h"
 +#import "Foundation/NSArray.h"
 +#import "Foundation/NSDictionary.h"
 +#import "Foundation/NSKeyValueCoding.h"
-+#import "Foundation/NSMethodSignature.h"
-+#import "Foundation/NSValue.h"
 +#import "GSPrivate.h"
 +
 +void
@@ -251,76 +566,35 @@ index 465b472..f9e9104 100644
 +    }
 +}
 +
-+static id
-+attributeValue(NSFormatter *formatter, NSString *key)
++void
++GSPrivateFormatterRecord(NSMutableDictionary **settings, NSString *key,
++  id value)
 +{
-+  NSString	*isKey;
-+
-+  SEL		getter = NSSelectorFromString(key);
-+
-+  if (NO == [formatter respondsToSelector: getter])
++  if (nil == value)
 +    {
-+      isKey = [NSString stringWithFormat: @"is%@%@",
-+	[[key substringToIndex: 1] uppercaseString],
-+	[key substringFromIndex: 1]];
-+      getter = NSSelectorFromString(isKey);
-+      if (NO == [formatter respondsToSelector: getter])
-+	{
-+	  return nil;
-+	}
++      [*settings removeObjectForKey: key];
++      return;
 +    }
-+  /* A keyed archive keeps a BOOL as a boolean, as macOS writes it. */
-+  if (strcmp([[formatter methodSignatureForSelector: getter]
-+    methodReturnType], @encode(BOOL)) == 0)
++  if (nil == *settings)
 +    {
-+      return [NSNumber numberWithBool:
-+	[[formatter valueForKey: key] boolValue]];
++      *settings = [NSMutableDictionary new];
 +    }
-+  return [formatter valueForKey: key];
-+}
-+
-+NSMutableDictionary *
-+GSPrivateFormatterAttributes(NSFormatter *formatter, NSFormatter *reference,
-+  NSArray *first, NSArray *keys)
-+{
-+  NSMutableDictionary	*attributes = [NSMutableDictionary dictionary];
-+  NSEnumerator		*e;
-+  NSString		*key;
-+
-+  e = [first objectEnumerator];
-+  while ((key = [e nextObject]) != nil)
-+    {
-+      id	value = attributeValue(formatter, key);
-+
-+      if (value != nil)
-+	{
-+	  if (NO == [value isEqual: attributeValue(reference, key)])
-+	    {
-+	      [attributes setObject: value forKey: key];
-+	    }
-+	  [reference setValue: value forKey: key];
-+	}
-+    }
-+  e = [keys objectEnumerator];
-+  while ((key = [e nextObject]) != nil)
-+    {
-+      id	value = attributeValue(formatter, key);
-+
-+      if (value != nil && NO == [value isEqual: attributeValue(reference, key)])
-+	{
-+	  [attributes setObject: value forKey: key];
-+	}
-+    }
-+  return attributes;
++  [*settings setObject: value forKey: key];
 +}
  
  @implementation NSFormatter
  
 diff --git a/Source/NSNumberFormatter.m b/Source/NSNumberFormatter.m
-index 00aaa27..9e12621 100644
+index bd91ef99f..c3fcb26ec 100644
 --- a/Source/NSNumberFormatter.m
 +++ b/Source/NSNumberFormatter.m
-@@ -46,6 +46,7 @@
+@@ -42,10 +42,12 @@
+   void		*_formatter; \
+   id		_symbols[MAX_SYMBOLS]; \
+   id		_textAttributes[MAX_TEXTATTRIBUTES]; \
+-  int		_attributes[MAX_ATTRIBUTES]
++  int		_attributes[MAX_ATTRIBUTES]; \
++  NSMutableDictionary	*_settings
  
  #import "common.h"
  #define	EXPOSE_NSNumberFormatter_IVARS	1
@@ -328,7 +602,23 @@ index 00aaa27..9e12621 100644
  #import "Foundation/NSAttributedString.h"
  #import "Foundation/NSDecimalNumber.h"
  #import "Foundation/NSDictionary.h"
-@@ -605,6 +606,106 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
+@@ -527,6 +529,7 @@ - (id) copyWithZone: (NSZone *)zone
+       int	idx;
+ 
+       GS_COPY_INTERNAL(o, zone)
++      GSIVar(o,_settings) = [internal->_settings mutableCopyWithZone: zone];
+       IF_NO_ARC(
+ 	[GSIVar(o,_locale) retain];
+ 	for (idx = 0; idx < MAX_SYMBOLS; ++idx)
+@@ -565,6 +568,7 @@ - (void) dealloc
+       int idx;
+ 
+       RELEASE(internal->_locale);
++      RELEASE(internal->_settings);
+ #if GS_USE_ICU == 1
+       unum_close (internal->_formatter);
+ #endif
+@@ -605,6 +609,81 @@ - (NSString*) editingStringForObjectValue: (id)anObject
  
  - (void) encodeWithCoder: (NSCoder*)encoder
  {
@@ -361,37 +651,12 @@ index 00aaa27..9e12621 100644
 +        }
 +      else
 +        {
-+          NSNumberFormatter	*reference;
-+
 +          behavior = NSNumberFormatterBehavior10_4;
-+          reference = AUTORELEASE([NSNumberFormatter new]);
-+          [reference setFormatterBehavior: behavior];
-+          attributes = GSPrivateFormatterAttributes(self, reference,
-+            [NSArray arrayWithObjects: @"locale", @"numberStyle", nil],
-+            [NSArray arrayWithObjects:
-+              @"alwaysShowsDecimalSeparator", @"currencyCode",
-+              @"currencyDecimalSeparator", @"currencyGroupingSeparator",
-+              @"currencySymbol", @"decimalSeparator", @"exponentSymbol",
-+              @"formatWidth", @"generatesDecimalNumbers",
-+              @"groupingSeparator", @"groupingSize",
-+              @"internationalCurrencySymbol", @"lenient", @"maximum",
-+              @"maximumFractionDigits", @"maximumIntegerDigits",
-+              @"maximumSignificantDigits", @"minimum",
-+              @"minimumFractionDigits", @"minimumIntegerDigits",
-+              @"minimumSignificantDigits", @"minusSign", @"multiplier",
-+              @"negativeFormat", @"negativePrefix", @"negativeSuffix",
-+              @"notANumberSymbol", @"paddingCharacter", @"paddingPosition",
-+              @"partialStringValidationEnabled", @"perMillSymbol",
-+              @"percentSymbol", @"plusSign", @"positiveFormat",
-+              @"positivePrefix", @"positiveSuffix", @"roundingIncrement",
-+              @"roundingMode", @"secondaryGroupingSize",
-+              @"textAttributesForNegativeInfinity",
-+              @"textAttributesForNegativeValues", @"textAttributesForNil",
-+              @"textAttributesForNotANumber",
-+              @"textAttributesForPositiveInfinity",
-+              @"textAttributesForPositiveValues", @"textAttributesForZero",
-+              @"usesGroupingSeparator", @"usesSignificantDigits",
-+              @"zeroSymbol", nil]);
++          attributes = [NSMutableDictionary dictionary];
++          if (nil != internal->_settings)
++            {
++              [attributes addEntriesFromDictionary: internal->_settings];
++            }
 +        }
 +      /* These are always written, as macOS does. */
 +      [attributes setObject: [NSNumber numberWithUnsignedInteger: behavior]
@@ -435,7 +700,14 @@ index 00aaa27..9e12621 100644
    [encoder encodeValueOfObjCType: @encode(BOOL) at: &_hasThousandSeparators];
    [encoder encodeValueOfObjCType: @encode(BOOL) at: &_allowsFloats];
    [encoder encodeValueOfObjCType: @encode(BOOL) at: &_localizesFormat];
-@@ -767,6 +868,8 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
+@@ -761,12 +840,15 @@ - (id) init
+ #endif
+       
+       [self setMaximumFractionDigits: 0];
++      DESTROY(internal->_settings);
+     }  
+   return self;
+ }
  
  - (id) initWithCoder: (NSCoder*)decoder
  {
@@ -444,7 +716,7 @@ index 00aaa27..9e12621 100644
    /* We can call our -init method to set up default values, then
     * override settings with information from the archive.
     */
-@@ -778,79 +881,103 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
+@@ -778,79 +860,103 @@ - (id) initWithCoder: (NSCoder*)decoder
  
    if ([decoder allowsKeyedCoding])
      {
@@ -617,12 +889,447 @@ index 00aaa27..9e12621 100644
      }
    else
      {
+@@ -950,6 +1056,8 @@ - (void) setAttributedStringForZero: (NSAttributedString*)newAttributedString
+ 
+ - (void) setDecimalSeparator: (NSString*)newSeparator
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"decimalSeparator",
++    newSeparator);
+   if (MYBEHAVIOR == NSNumberFormatterBehavior10_4
+     || MYBEHAVIOR == NSNumberFormatterBehaviorDefault)
+     {
+@@ -1006,24 +1114,28 @@ - (void) setLocalizesFormat: (BOOL)flag
+ 
+ - (void) setMaximum: (NSNumber*)aMaximum
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"maximum", aMaximum);
+   // FIXME: NSNumberFormatterBehavior10_4
+   ASSIGN(_maximum, aMaximum);
+ }
+ 
+ - (void) setMinimum: (NSNumber*)aMinimum
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"minimum", aMinimum);
+   // FIXME: NSNumberFormatterBehavior10_4
+   ASSIGN(_minimum, aMinimum);
+ }
+ 
+ - (void) setNegativeFormat: (NSString*)aFormat
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"negativeFormat", aFormat);
+   // FIXME: Should extract separators and attributes
+   ASSIGN(_negativeFormat, aFormat);
+ }
+ 
+ - (void) setPositiveFormat: (NSString*)aFormat
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"positiveFormat", aFormat);
+   // FIXME: Should extract separators and attributes
+   ASSIGN(_positiveFormat, aFormat);
+ }
+@@ -1035,11 +1147,15 @@ - (void) setRoundingBehavior: (NSDecimalNumberHandler*)newRoundingBehavior
+ 
+ - (void) setTextAttributesForNegativeValues: (NSDictionary*)newAttributes
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"textAttributesForNegativeValues",
++    newAttributes);
+   ASSIGN(_attributesForNegativeValues, newAttributes);
+ }
+ 
+ - (void) setTextAttributesForPositiveValues: (NSDictionary*)newAttributes
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"textAttributesForPositiveValues",
++    newAttributes);
+   ASSIGN(_attributesForPositiveValues, newAttributes);
+ }
+ 
+@@ -1540,6 +1656,11 @@ + (NSNumberFormatterBehavior) defaultFormatterBehavior
+ 
+ - (void) setNumberStyle: (NSNumberFormatterStyle) style
+ {
++  if (style != internal->_style)
++    {
++      GSPrivateFormatterRecord(&internal->_settings, @"numberStyle",
++        [NSNumber numberWithInteger: style]);
++    }
+   internal->_style = style;
+   [self _resetUNumberFormat];
+ }
+@@ -1551,6 +1672,8 @@ - (NSNumberFormatterStyle) numberStyle
+ 
+ - (void) setGeneratesDecimalNumbers: (BOOL) flag
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"generatesDecimalNumbers",
++    [NSNumber numberWithBool: flag]);
+   internal->_genDecimal = flag;
+ }
+ 
+@@ -1561,6 +1684,7 @@ - (BOOL) generatesDecimalNumbers
+ 
+ - (void) setLocale: (NSLocale *)locale
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"locale", locale);
+   if (nil == locale)
+     {
+       locale = [NSLocale currentLocale];
+@@ -1580,6 +1704,7 @@ - (NSLocale *) locale
+ 
+ - (void) setRoundingIncrement: (NSNumber *) number
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"roundingIncrement", number);
+   switch ([number objCType][0])
+     {
+       case 'd':
+@@ -1605,6 +1730,8 @@ - (NSNumber *) roundingIncrement
+ 
+ - (void) setRoundingMode: (NSNumberFormatterRoundingMode) mode
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"roundingMode",
++    [NSNumber numberWithInteger: mode]);
+   [internal setAttribute: NSToICURoundingMode(mode) forKey: UNUM_ROUNDING_MODE];
+ }
+ 
+@@ -1616,6 +1743,8 @@ - (NSNumberFormatterRoundingMode) roundingMode
+ 
+ - (void) setFormatWidth: (NSUInteger) number
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"formatWidth",
++    [NSNumber numberWithUnsignedInteger: number]);
+   [internal setAttribute: number forKey: UNUM_FORMAT_WIDTH];
+ }
+ 
+@@ -1626,6 +1755,7 @@ - (NSUInteger) formatWidth
+ 
+ - (void) setMultiplier: (NSNumber *) number
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"multiplier", number);
+   [internal setAttribute: [number intValue] forKey: UNUM_MULTIPLIER];
+ }
+ 
+@@ -1637,6 +1767,7 @@ - (NSNumber *) multiplier
+ 
+ - (void) setPercentSymbol: (NSString *) string
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"percentSymbol", string);
+   [internal setSymbol: string forKey: UNUM_PERCENT_SYMBOL];
+ }
+ 
+@@ -1647,6 +1778,7 @@ - (NSString *) percentSymbol
+ 
+ - (void) setPerMillSymbol: (NSString *) string
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"perMillSymbol", string);
+   [internal setSymbol: string forKey: UNUM_PERMILL_SYMBOL];
+ }
+ 
+@@ -1657,6 +1789,7 @@ - (NSString *) perMillSymbol
+ 
+ - (void) setMinusSign: (NSString *) string
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"minusSign", string);
+   [internal setSymbol: string forKey: UNUM_MINUS_SIGN_SYMBOL];
+ }
+ 
+@@ -1667,6 +1800,7 @@ - (NSString *) minusSign
+ 
+ - (void) setPlusSign: (NSString *) string
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"plusSign", string);
+   [internal setSymbol: string forKey: UNUM_PLUS_SIGN_SYMBOL];
+ }
+ 
+@@ -1677,6 +1811,7 @@ - (NSString *) plusSign
+ 
+ - (void) setExponentSymbol: (NSString *) string
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"exponentSymbol", string);
+   [internal setSymbol: string forKey: UNUM_EXPONENTIAL_SYMBOL];
+ }
+ 
+@@ -1687,6 +1822,7 @@ - (NSString *) exponentSymbol
+ 
+ - (void) setZeroSymbol: (NSString *) string
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"zeroSymbol", string);
+   [internal setSymbol: string forKey: UNUM_ZERO_DIGIT_SYMBOL];
+ }
+ 
+@@ -1707,6 +1843,7 @@ - (NSString *) nilSymbol
+ 
+ - (void) setNotANumberSymbol: (NSString *) string
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"notANumberSymbol", string);
+   [internal setSymbol: string forKey: UNUM_NAN_SYMBOL];
+ }
+ 
+@@ -1740,6 +1877,7 @@ - (NSString *) positiveInfinitySymbol
+ 
+ - (void) setCurrencySymbol: (NSString *) string
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"currencySymbol", string);
+   [internal setSymbol: string forKey: UNUM_CURRENCY_SYMBOL];
+ }
+ 
+@@ -1750,6 +1888,7 @@ - (NSString *) currencySymbol
+ 
+ - (void) setCurrencyCode: (NSString *) string
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"currencyCode", string);
+   [internal setSymbol: string forKey: UNUM_CURRENCY_CODE];
+ }
+ 
+@@ -1760,6 +1899,8 @@ - (NSString *) currencyCode
+ 
+ - (void) setInternationalCurrencySymbol: (NSString *) string
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"internationalCurrencySymbol",
++    string);
+   [internal setSymbol: string forKey: UNUM_INTL_CURRENCY_SYMBOL];
+ }
+ 
+@@ -1771,6 +1912,7 @@ - (NSString *) internationalCurrencySymbol
+ 
+ - (void) setPositivePrefix: (NSString *) string
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"positivePrefix", string);
+   [internal setTextAttribute: string forKey: UNUM_POSITIVE_PREFIX];
+ }
+ 
+@@ -1781,6 +1923,7 @@ - (NSString *) positivePrefix
+ 
+ - (void) setPositiveSuffix: (NSString *) string
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"positiveSuffix", string);
+   [internal setTextAttribute: string forKey: UNUM_POSITIVE_SUFFIX];
+ }
+ 
+@@ -1791,6 +1934,7 @@ - (NSString *) positiveSuffix
+ 
+ - (void) setNegativePrefix: (NSString *) string
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"negativePrefix", string);
+   [internal setTextAttribute: string forKey: UNUM_NEGATIVE_PREFIX];
+ }
+ 
+@@ -1801,6 +1945,7 @@ - (NSString *) negativePrefix
+ 
+ - (void) setNegativeSuffix: (NSString *) string
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"negativeSuffix", string);
+   [internal setTextAttribute: string forKey: UNUM_NEGATIVE_SUFFIX];
+ }
+ 
+@@ -1812,6 +1957,8 @@ - (NSString *) negativeSuffix
+ 
+ - (void) setTextAttributesForZero: (NSDictionary *) newAttributes
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"textAttributesForZero",
++    newAttributes);
+   return;  // FIXME
+ }
+ 
+@@ -1822,6 +1969,8 @@ - (NSDictionary *) textAttributesForZero
+ 
+ - (void) setTextAttributesForNil: (NSDictionary *) newAttributes
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"textAttributesForNil",
++    newAttributes);
+   return;
+ }
+ 
+@@ -1832,6 +1981,8 @@ - (NSDictionary *) textAttributesForNil
+ 
+ - (void) setTextAttributesForNotANumber: (NSDictionary *) newAttributes
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"textAttributesForNotANumber",
++    newAttributes);
+   return; // FIXME
+ }
+ 
+@@ -1842,6 +1993,8 @@ - (NSDictionary *) textAttributesForNotANumber
+ 
+ - (void) setTextAttributesForPositiveInfinity: (NSDictionary *) newAttributes
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"textAttributesForPositiveInfinity",
++    newAttributes);
+   return; // FIXME
+ }
+ 
+@@ -1852,6 +2005,8 @@ - (NSDictionary *) textAttributesForPositiveInfinity
+ 
+ - (void) setTextAttributesForNegativeInfinity: (NSDictionary *) newAttributes
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"textAttributesForNegativeInfinity",
++    newAttributes);
+   return; // FIXME
+ }
+ 
+@@ -1863,6 +2018,7 @@ - (NSDictionary *) textAttributesForNegativeInfinity
+ 
+ - (void) setGroupingSeparator: (NSString *) string
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"groupingSeparator", string);
+   [internal setSymbol: string forKey: UNUM_GROUPING_SEPARATOR_SYMBOL];
+ }
+ 
+@@ -1873,6 +2029,8 @@ - (NSString *) groupingSeparator
+ 
+ - (void) setUsesGroupingSeparator: (BOOL)flag
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"usesGroupingSeparator",
++    [NSNumber numberWithBool: flag]);
+ #if GS_USE_ICU == 1
+   [internal setBool: flag forKey: UNUM_GROUPING_USED];
+ #else
+@@ -1887,6 +2045,8 @@ - (BOOL) usesGroupingSeparator
+ 
+ - (void) setAlwaysShowsDecimalSeparator: (BOOL)flag
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"alwaysShowsDecimalSeparator",
++    [NSNumber numberWithBool: flag]);
+ #if GS_USE_ICU == 1
+   [internal setBool: flag forKey: UNUM_DECIMAL_ALWAYS_SHOWN];
+ #else
+@@ -1901,6 +2061,8 @@ - (BOOL) alwaysShowsDecimalSeparator
+ 
+ - (void) setCurrencyDecimalSeparator: (NSString *) string
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"currencyDecimalSeparator",
++    string);
+   [internal setSymbol: string forKey: UNUM_MONETARY_SEPARATOR_SYMBOL];
+ }
+ 
+@@ -1911,6 +2073,8 @@ - (NSString *) currencyDecimalSeparator
+ 
+ - (void) setGroupingSize: (NSUInteger) number
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"groupingSize",
++    [NSNumber numberWithUnsignedInteger: number]);
+   [internal setAttribute: number forKey: UNUM_GROUPING_SIZE];
+ }
+ 
+@@ -1925,6 +2089,8 @@ - (NSUInteger) groupingSize
+ 
+ - (void) setSecondaryGroupingSize: (NSUInteger) number
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"secondaryGroupingSize",
++    [NSNumber numberWithUnsignedInteger: number]);
+   [internal setAttribute: number forKey: UNUM_SECONDARY_GROUPING_SIZE];
+ }
+ 
+@@ -1940,6 +2106,7 @@ - (NSUInteger) secondaryGroupingSize
+ 
+ - (void) setPaddingCharacter: (NSString *) string
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"paddingCharacter", string);
+   [internal setTextAttribute: string forKey: UNUM_PADDING_CHARACTER];
+ }
+ 
+@@ -1950,6 +2117,8 @@ - (NSString *) paddingCharacter
+ 
+ - (void) setPaddingPosition: (NSNumberFormatterPadPosition) position
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"paddingPosition",
++    [NSNumber numberWithInteger: position]);
+   [internal setAttribute: NSToICUPadPosition(position)
+ 		  forKey: UNUM_PADDING_POSITION];
+ }
+@@ -1962,6 +2131,8 @@ - (NSNumberFormatterPadPosition) paddingPosition
+ 
+ - (void) setMinimumIntegerDigits: (NSUInteger) number
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"minimumIntegerDigits",
++    [NSNumber numberWithUnsignedInteger: number]);
+   [internal setAttribute: number forKey: UNUM_MIN_INTEGER_DIGITS];
+ }
+ 
+@@ -1972,6 +2143,8 @@ - (NSUInteger) minimumIntegerDigits
+ 
+ - (void) setMinimumFractionDigits: (NSUInteger) number
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"minimumFractionDigits",
++    [NSNumber numberWithUnsignedInteger: number]);
+   [internal setAttribute: number forKey: UNUM_MIN_FRACTION_DIGITS];
+ }
+ 
+@@ -1982,6 +2155,8 @@ - (NSUInteger) minimumFractionDigits
+ 
+ - (void) setMaximumIntegerDigits: (NSUInteger) number
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"maximumIntegerDigits",
++    [NSNumber numberWithUnsignedInteger: number]);
+   [internal setAttribute: number forKey: UNUM_MAX_INTEGER_DIGITS];
+ }
+ 
+@@ -1992,6 +2167,8 @@ - (NSUInteger) maximumIntegerDigits
+ 
+ - (void) setMaximumFractionDigits: (NSUInteger) number
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"maximumFractionDigits",
++    [NSNumber numberWithUnsignedInteger: number]);
+   [internal setAttribute: number forKey: UNUM_MAX_FRACTION_DIGITS];
+ }
+ 
+@@ -2093,6 +2270,8 @@ - (BOOL) getObjectValue: (out id *) anObject
+ 
+ - (void) setUsesSignificantDigits: (BOOL)flag
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"usesSignificantDigits",
++    [NSNumber numberWithBool: flag]);
+ #if GS_USE_ICU == 1
+   [internal setBool: flag forKey: UNUM_SIGNIFICANT_DIGITS_USED];
+ #else
+@@ -2107,6 +2286,8 @@ - (BOOL) usesSignificantDigits
+ 
+ - (void) setMinimumSignificantDigits: (NSUInteger) number
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"minimumSignificantDigits",
++    [NSNumber numberWithUnsignedInteger: number]);
+   [internal setAttribute: number forKey: UNUM_MIN_SIGNIFICANT_DIGITS];
+ }
+ 
+@@ -2117,6 +2298,8 @@ - (NSUInteger) minimumSignificantDigits
+ 
+ - (void) setMaximumSignificantDigits: (NSUInteger) number
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"maximumSignificantDigits",
++    [NSNumber numberWithUnsignedInteger: number]);
+   [internal setAttribute: number forKey: UNUM_MAX_SIGNIFICANT_DIGITS];
+ }
+ 
+@@ -2128,6 +2311,8 @@ - (NSUInteger) maximumSignificantDigits
+ 
+ - (void) setCurrencyGroupingSeparator: (NSString *) string
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"currencyGroupingSeparator",
++    string);
+   [internal setSymbol: string forKey: UNUM_MONETARY_GROUPING_SEPARATOR_SYMBOL];
+ }
+ 
+@@ -2139,6 +2324,8 @@ - (NSString *) currencyGroupingSeparator
+ 
+ - (void) setLenient: (BOOL)flag
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"lenient",
++    [NSNumber numberWithBool: flag]);
+   [internal setBool: flag forKey: UNUM_LENIENT_PARSE];
+ }
+ 
+@@ -2150,6 +2337,8 @@ - (BOOL) isLenient
+ 
+ - (void) setPartialStringValidationEnabled: (BOOL) enabled
+ {
++  GSPrivateFormatterRecord(&internal->_settings, @"partialStringValidationEnabled",
++    [NSNumber numberWithBool: enabled]);
+   return;
+ }
+ 
 diff --git a/Tests/base/NSDateFormatter/keyedAttributes.m b/Tests/base/NSDateFormatter/keyedAttributes.m
 new file mode 100644
-index 0000000..f007d5e
+index 000000000..e7dbb3b13
 --- /dev/null
 +++ b/Tests/base/NSDateFormatter/keyedAttributes.m
-@@ -0,0 +1,204 @@
+@@ -0,0 +1,248 @@
 +#import <Foundation/Foundation.h>
 +#import "Testing.h"
 +
@@ -822,6 +1529,50 @@ index 0000000..f007d5e
 +      && [back allowsNaturalLanguage],
 +      "a 10.0 formatter survives a keyed archive")
 +
++    /* macOS writes each setting that was set, whatever its value, and
++     * forgets one set to nil.  A style forgets the format.
++     */
++    fmt = [[NSDateFormatter new] autorelease];
++    [fmt setFormatterBehavior: NSDateFormatterBehavior10_4];
++    w = written([NSKeyedArchiver archivedDataWithRootObject: fmt]);
++    PASS_EQUAL([w->attributes allKeys],
++      [NSArray arrayWithObject: @"formatterBehavior"],
++      "a formatter with nothing set writes only its behavior")
++    [fmt setLocale: [NSLocale currentLocale]];
++    [fmt setTimeZone: [NSTimeZone defaultTimeZone]];
++    [fmt setDateStyle: NSDateFormatterNoStyle];
++    [fmt setLenient: NO];
++    [fmt setAMSymbol: [fmt AMSymbol]];
++    w = written([NSKeyedArchiver archivedDataWithRootObject: fmt]);
++    PASS([w->attributes objectForKey: @"locale"] != nil
++      && [w->attributes objectForKey: @"timeZone"] != nil
++      && [w->attributes objectForKey: @"AMSymbol"] != nil
++      && [[w->attributes objectForKey: @"dateStyle"] intValue] == 0
++      && [w->attributes objectForKey: @"lenient"] != nil,
++      "a setting set to the value in use is written")
++    w = written([NSKeyedArchiver archivedDataWithRootObject:
++      [[fmt copy] autorelease]]);
++    PASS([w->attributes count] == 6, "a copy writes the same settings")
++    [fmt setTimeZone: nil];
++    [fmt setLocale: nil];
++    w = written([NSKeyedArchiver archivedDataWithRootObject: fmt]);
++    PASS([w->attributes objectForKey: @"locale"] == nil
++      && [w->attributes objectForKey: @"timeZone"] == nil,
++      "a setting set to nil is not written")
++
++    fmt = [[NSDateFormatter new] autorelease];
++    [fmt setFormatterBehavior: NSDateFormatterBehavior10_4];
++    [fmt setDateFormat: @"yyyy"];
++    [fmt setDateStyle: NSDateFormatterShortStyle];
++    w = written([NSKeyedArchiver archivedDataWithRootObject: fmt]);
++    PASS([w->attributes objectForKey: @"dateFormat"] == nil
++      && [[w->attributes objectForKey: @"dateStyle"] intValue] == 1,
++      "a style set after a format replaces it")
++    [fmt setDateFormat: @"yyyy"];
++    w = written([NSKeyedArchiver archivedDataWithRootObject: fmt]);
++    PASS_EQUAL([w->attributes objectForKey: @"dateFormat"], @"yyyy",
++      "a format set after a style is written with it")
++
 +  END_SET("NSDateFormatter keyed attributes")
 +
 +  [arp release];
@@ -829,10 +1580,10 @@ index 0000000..f007d5e
 +}
 diff --git a/Tests/base/NSNumberFormatter/keyedAttributes.m b/Tests/base/NSNumberFormatter/keyedAttributes.m
 new file mode 100644
-index 0000000..c8e8331
+index 000000000..122da49ac
 --- /dev/null
 +++ b/Tests/base/NSNumberFormatter/keyedAttributes.m
-@@ -0,0 +1,235 @@
+@@ -0,0 +1,281 @@
 +#import <Foundation/Foundation.h>
 +#import "Testing.h"
 +
@@ -1063,11 +1814,57 @@ index 0000000..c8e8331
 +      && [[back positiveFormat] isEqual: @"#,##0.00"]
 +      && [[back negativeFormat] isEqual: @"(#,##0.00)"],
 +      "a 10.0 formatter survives a keyed archive")
++    /* macOS writes each setting that was set, whatever its value, and
++     * forgets one set to nil.  A style is set only when it changes, and
++     * a setting is written as it was set.
++     */
++    fmt = [[NSNumberFormatter new] autorelease];
++    [fmt setFormatterBehavior: NSNumberFormatterBehavior10_4];
++    w = written([NSKeyedArchiver archivedDataWithRootObject: fmt]);
++    PASS([w->attributes objectForKey: @"locale"] == nil
++      && [w->attributes objectForKey: @"numberStyle"] == nil
++      && [w->attributes objectForKey: @"maximumFractionDigits"] == nil,
++      "a formatter with nothing set writes no settings")
++    [fmt setLocale: [NSLocale currentLocale]];
++    [fmt setNumberStyle: NSNumberFormatterNoStyle];
++    [fmt setMaximumFractionDigits: [fmt maximumFractionDigits]];
++    [fmt setGroupingSeparator: @","];
++    w = written([NSKeyedArchiver archivedDataWithRootObject: fmt]);
++    PASS([w->attributes objectForKey: @"locale"] != nil
++      && [w->attributes objectForKey: @"maximumFractionDigits"] != nil
++      && [w->attributes objectForKey: @"groupingSeparator"] != nil,
++      "a setting set to the value in use is written")
++    PASS([w->attributes objectForKey: @"numberStyle"] == nil,
++      "the style in use set again is not written")
++    w = written([NSKeyedArchiver archivedDataWithRootObject:
++      [[fmt copy] autorelease]]);
++    PASS([w->attributes objectForKey: @"groupingSeparator"] != nil,
++      "a copy writes the same settings")
++    [fmt setLocale: nil];
++    [fmt setMinimum: [NSNumber numberWithInt: 1]];
++    [fmt setMinimum: nil];
++    w = written([NSKeyedArchiver archivedDataWithRootObject: fmt]);
++    PASS([w->attributes objectForKey: @"locale"] == nil
++      && [w->attributes objectForKey: @"minimum"] == nil,
++      "a setting set to nil is not written")
++
++    fmt = [[NSNumberFormatter new] autorelease];
++    [fmt setFormatterBehavior: NSNumberFormatterBehavior10_4];
++    [fmt setPositiveFormat: @"0.0"];
++    [fmt setNumberStyle: NSNumberFormatterDecimalStyle];
++    w = written([NSKeyedArchiver archivedDataWithRootObject: fmt]);
++    PASS_EQUAL([w->attributes objectForKey: @"positiveFormat"], @"0.0",
++      "a format is written as it was set")
++    [fmt setNumberStyle: NSNumberFormatterNoStyle];
++    w = written([NSKeyedArchiver archivedDataWithRootObject: fmt]);
++    PASS_EQUAL([w->attributes objectForKey: @"numberStyle"],
++      [NSNumber numberWithInt: 0], "a style changed back is written")
++
 +  END_SET("NSNumberFormatter keyed attributes")
 +
 +  [arp release];
 +  return 0;
 +}
 -- 
-2.43.0
+2.50.1 (Apple Git-155)
 

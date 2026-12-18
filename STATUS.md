@@ -12,23 +12,19 @@ works.
 
 ## Carried
 
-116 fixes.  "Used by" names who needs it; "(none: …)" means no other
+112 fixes.  "Used by" names who needs it; "(none: …)" means no other
 repository holds a copy of the patch, only this one.
 
 | Fix | Project | Test | Pull request | Used by |
 | --- | --- | --- | --- | --- |
 | `autoreleased-return-value` | libobjc2 | test | [#426](https://github.com/gnustep/libobjc2/pull/426) closed unmerged | (none: ODataStore works around it) |
 | `block-imp-stride` | libobjc2 | test | not sent (libobjc2 takes no code written with LLMs) | (none: FreeCoreData's relationship setters use it from here) |
-| `arc4random-glibc` | libs-base | test | [#974](https://github.com/gnustep/libs-base/pull/974) | (none: every app built on the stack uses it from here, on glibc before 2.36 and on Windows; HomeRow's and UDCalc's shims are gone) |
+| `arc4random-glibc` | libs-base | test | [#974](https://github.com/gnustep/libs-base/pull/974) closed unmerged: not for upstream; our use of it needs another approach | (none: every app built on the stack uses it from here, on glibc before 2.36 and on Windows; HomeRow's and UDCalc's shims are gone) |
 | `framework-dll-install-build-dir` | tools-make | none (NOTES.md has the reproduction) | not sent yet | (none: UDCodeKit's Windows install uses it from here) |
-| `methodsignature-thread-race` | libs-base | test | [#977](https://github.com/gnustep/libs-base/pull/977) | (none: FreeCloudKit's server asks each signature once before it serves meanwhile) |
-| `formatter-keyed-attributes` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
-| `keyed-archive-value-classes` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
-| `nsdateformatter-settings` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`) | (none: ORMKit's apps use it from here) |
+| `formatter-keyed-attributes` | libs-base | test | [#983](https://github.com/gnustep/libs-base/pull/983) | (none: ORMKit's apps use it from here) |
+| `keyed-archive-value-classes` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`) | (none: ORMKit's apps use it from here) |
+| `nsdateformatter-settings` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`); held: rfm's check in Tests/base/NSDateFormatter/general.m (#593) has a default formatter parse "24:00:00", which macOS's strict default refuses; to be asked first. Also open: on Windows (ICU 78.3) a lenient "MM" parse of "13" gives 2001-01-01 00:00:02, with or without it; ICU alone gives 00:00:00 | (none: ORMKit's apps use it from here) |
 | `nsnumberformatter-settings` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`) | (none: ORMKit's apps use it from here) |
-| `nsdate-tagged-roundtrip` | libs-base | test | not sent yet | (none: ORMKit uses it from here) |
-| `nsdate-equal-hash` | libs-base | test | not sent yet | (none: ORMKit uses it from here) |
-| `calendardate-distant-years` | libs-base | test | not sent yet | (none: ORMKit uses it from here) |
 | `nscalendar-modern-api` | libs-base | test | not sent yet | (none: LogBook uses it from here) |
 | `popover-placement` | libs-gui | test | not sent yet | (none: UDCodeKit places its own child windows meanwhile) |
 | `arraycontroller-arrange-eagerly` | libs-gui | test | not sent yet | (none: Logbook's LBEntityController will drop its workaround) |
@@ -111,7 +107,7 @@ repository holds a copy of the patch, only this one.
 | `mingw-blocksruntime-name` | libdispatch | none (libdispatch.dll does not load on MinGW; the Windows stack check is the test) | not sent yet | (none: the Windows stack uses it from here) |
 | `windows-listening-socket-read` | libdispatch | none (GCDWebServer's Windows smoke test is the check: it listens but never accepts without it) | not sent yet | (none: the Windows stack uses it from here) |
 | `windows-walltime-timer` | libdispatch | test (`tests/dispatch_timer_wall.c`) | not sent yet | (none: WorkflowKit uses it from here) |
-| `kvo-nested-value-kept` | libs-base | test | not sent yet | (none: Logbook uses it from here) |
+| `kvo-nested-value-kept` | libs-base | test | [#982](https://github.com/gnustep/libs-base/pull/982) | (none: Logbook uses it from here) |
 | `tablecolumn-binds-table` | libs-gui | test | not sent yet | (none: Logbook uses it from here) |
 | `xib-custom-view-identifier` | libs-gui | test | not sent yet | (none: Logbook uses it from here) |
 | `pdf-lent-image` | cairo | repro (`pdf-pad-win32.c`) | not sent yet (by hand) | (none: the Windows stack builds cairo with it) |
@@ -202,6 +198,7 @@ repository holds a copy of the patch, only this one.
 | `nsbundle-windows-exe` | libs-base | [#964](https://github.com/gnustep/libs-base/pull/964) | merged as 4b3bda71d (2026-12-15) |
 | `bplist-collections-by-identity` | libs-base | [#948](https://github.com/gnustep/libs-base/pull/948) | merged as d9af1bf45 (2026-12-14) |
 | `bundle-load-and-return-error` | libs-base | [#811](https://github.com/gnustep/libs-base/pull/811) | merged as 4458f4925 (2026-10-09) |
+| `calendardate-distant-years` | libs-base | [#980](https://github.com/gnustep/libs-base/pull/980) | merged as 2b28b693e (2026-12-18) |
 | `collection-copy-is-shallow` | libs-base | [#975](https://github.com/gnustep/libs-base/pull/975) | merged as 4ab35196a (2026-12-17) |
 | `compound-predicate-empty-format` | libs-base | [#928](https://github.com/gnustep/libs-base/pull/928) | merged as 0b7bde689 (2026-12-11) |
 | `copied-attribute-doc-leak` | libs-base | [#973](https://github.com/gnustep/libs-base/pull/973) | merged as 52d5de005 (2026-12-17) |
@@ -214,10 +211,13 @@ repository holds a copy of the patch, only this one.
 | `keyedarchiver-secure-coding` | libs-base | [#817](https://github.com/gnustep/libs-base/pull/817) | merged as d357cab9b (2026-10-09) |
 | `keyedunarchiver-non-archive` | libs-base | [#818](https://github.com/gnustep/libs-base/pull/818) | merged as b7795023c (2026-10-09) |
 | `locale-currency-name` | libs-base | [#936](https://github.com/gnustep/libs-base/pull/936) | merged as c70625fff (2026-12-12) |
+| `methodsignature-thread-race` | libs-base | [#977](https://github.com/gnustep/libs-base/pull/977) | merged as ecd5e54fb (2026-12-17) |
 | `nonretained-value-identity` | libs-base | [#923](https://github.com/gnustep/libs-base/pull/923) | merged as f0bfe58a8 (2026-12-09) |
 | `notificationqueue-unregister` | libs-base | not sent | fixed upstream independently, 649b3efbd ([#933](https://github.com/gnustep/libs-base/pull/933)) |
 | `nsbundle-library-major-version` | libs-base | [#945](https://github.com/gnustep/libs-base/pull/945) | closed; rfm rewrote it with our test, d820bd397 (2026-12-14) |
+| `nsdate-equal-hash` | libs-base | [#978](https://github.com/gnustep/libs-base/pull/978) | merged as 0c90017db (2026-12-17) |
 | `nsdate-small-date-tag` | libs-base | [#937](https://github.com/gnustep/libs-base/pull/937) | closed; rfm made the same change, d680f0b73 (2026-12-12) |
+| `nsdate-tagged-roundtrip` | libs-base | [#981](https://github.com/gnustep/libs-base/pull/981) | merged as af9615d71 (2026-12-18) |
 | `nstask-windows-gui-shown` | libs-base | [#965](https://github.com/gnustep/libs-base/pull/965) | merged as c2c2abdf5 (2026-12-16) |
 | `nsxml-default-namespace-descendants` | libs-base | [#819](https://github.com/gnustep/libs-base/pull/819) | merged as bd71b3b28 (2026-10-10) |
 | `nsxml-default-namespace` | libs-base | [#820](https://github.com/gnustep/libs-base/pull/820) | merged as fda167ad9 (2026-10-09) |

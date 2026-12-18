@@ -1,4 +1,4 @@
-From 0e5514a047fe18006c6072b73de92629f0a1ae0d Mon Sep 17 00:00:00 2001
+From a7cf9ef7a79bf4f5dc1cb21eef6720578cbba9d9 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Mon, 19 Oct 2026 17:14:08 +0000
 Subject: [PATCH] NSDateFormatter: implement the settings macOS keeps
@@ -72,16 +72,16 @@ differently in each ICU ("0" as "dd", "1900-01-01" as "yyyyMMdd").
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
  Headers/Foundation/NSDateFormatter.h       |   5 +
- Source/NSDateFormatter.m                   | 597 +++++++++++++++++++--
+ Source/NSDateFormatter.m                   | 595 +++++++++++++++++++--
  Source/NSHTTPCookie.m                      |   1 +
  Tests/base/NSDateFormatter/settings.m      | 227 ++++++++
  Tests/base/NSDateFormatter/strictParsing.m | 393 ++++++++++++++
- 5 files changed, 1170 insertions(+), 53 deletions(-)
+ 5 files changed, 1169 insertions(+), 52 deletions(-)
  create mode 100644 Tests/base/NSDateFormatter/settings.m
  create mode 100644 Tests/base/NSDateFormatter/strictParsing.m
 
 diff --git a/Headers/Foundation/NSDateFormatter.h b/Headers/Foundation/NSDateFormatter.h
-index d2187ab..1402782 100644
+index d2187ab0f..140278236 100644
 --- a/Headers/Foundation/NSDateFormatter.h
 +++ b/Headers/Foundation/NSDateFormatter.h
 @@ -223,6 +223,11 @@ GS_NSDateFormatter_IVARS;
@@ -97,26 +97,24 @@ index d2187ab..1402782 100644
  
  #endif
 diff --git a/Source/NSDateFormatter.m b/Source/NSDateFormatter.m
-index c3b8924..a3aab0d 100644
+index 522bc1d06..0d973af33 100644
 --- a/Source/NSDateFormatter.m
 +++ b/Source/NSDateFormatter.m
-@@ -31,7 +31,14 @@
-   NSDateFormatterStyle	_timeStyle; \
+@@ -32,6 +32,13 @@
    NSDateFormatterStyle	_dateStyle; \
    void      		*_formatter; \
--  BOOL			_relative
-+  BOOL			_relative; \
+   BOOL			_relative; \
 +  BOOL			_lenient; \
 +  BOOL			_calendarDates; \
 +  NSInteger		_context; \
 +  NSDate		*_twoDigitStart; \
 +  NSDate		*_gregorianStart; \
 +  NSDate		*_defaultDate; \
-+  NSMutableDictionary	*_symbols
++  NSMutableDictionary	*_symbols; \
+   NSMutableDictionary	*_settings
  
  #define	EXPOSE_NSDateFormatter_IVARS	1
- #import "common.h"
-@@ -40,12 +47,14 @@
+@@ -41,12 +48,14 @@
  #import "Foundation/NSDictionary.h"
  #import "Foundation/NSCalendar.h"
  #import "Foundation/NSCalendarDate.h"
@@ -131,7 +129,7 @@ index c3b8924..a3aab0d 100644
  #import "GSPrivate.h"
  
  #if defined(HAVE_UNICODE_UDAT_H) && defined(HAVE_UNICODE_UDATPG_H)
-@@ -53,6 +62,7 @@
+@@ -54,6 +63,7 @@
  #include <unicode/udat.h>
  #undef id
  #include <unicode/udatpg.h>
@@ -139,7 +137,7 @@ index c3b8924..a3aab0d 100644
  #elif defined(HAVE_ICU_H)
  #include <icu.h>
  #endif
-@@ -64,6 +74,7 @@
+@@ -65,6 +75,7 @@
  @interface NSDateFormatter (PrivateMethods)
  - (void) _resetUDateFormat;
  - (void) _setSymbols: (NSArray*)array : (NSInteger)symbol;
@@ -147,154 +145,9 @@ index c3b8924..a3aab0d 100644
  - (NSArray*) _getSymbols: (NSInteger)symbol;
  @end
  
-@@ -104,6 +115,9 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
-   internal->_behavior = _defaultBehavior;
-   internal->_locale = RETAIN([NSLocale currentLocale]);
-   internal->_tz = RETAIN([NSTimeZone defaultTimeZone]);
-+  internal->_twoDigitStart = RETAIN([NSDate
-+    dateWithTimeIntervalSinceReferenceDate: -1609459200.0]);
-+  internal->_symbols = [NSMutableDictionary new];
-   
-   [self _resetUDateFormat];
-   
-@@ -112,6 +126,10 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
- 
- - (BOOL) allowsNaturalLanguage
- {
-+  if (internal->_behavior != NSDateFormatterBehavior10_0)
-+    {
-+      return internal->_lenient;
-+    }
-   return _allowsNaturalLanguage;
+@@ -84,6 +95,55 @@ - (NSArray*) _getSymbols: (NSInteger)symbol;
  }
- 
-@@ -130,6 +148,11 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
-     {
-       GS_COPY_INTERNAL(o, zone)
-       IF_NO_ARC(RETAIN(GSIVar(o,_locale));)
-+      IF_NO_ARC(RETAIN(GSIVar(o,_tz));)
-+      IF_NO_ARC(RETAIN(GSIVar(o,_twoDigitStart));)
-+      IF_NO_ARC(RETAIN(GSIVar(o,_gregorianStart));)
-+      IF_NO_ARC(RETAIN(GSIVar(o,_defaultDate));)
-+      GSIVar(o,_symbols) = [internal->_symbols mutableCopy];
- #if GS_USE_ICU == 1
-       {
-         UErrorCode err = U_ZERO_ERROR;
-@@ -200,6 +223,10 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
-     {
-       RELEASE(internal->_locale);
-       RELEASE(internal->_tz);
-+      RELEASE(internal->_twoDigitStart);
-+      RELEASE(internal->_gregorianStart);
-+      RELEASE(internal->_defaultDate);
-+      RELEASE(internal->_symbols);
- #if GS_USE_ICU == 1
-       udat_close(internal->_formatter);
  #endif
-@@ -233,6 +260,8 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
-       else
-         {
-           NSDateFormatter	*reference;
-+          NSLocale		*locale;
-+          NSDictionary		*components;
- 
-           behavior = NSDateFormatterBehavior10_4;
-           reference = AUTORELEASE([NSDateFormatter new]);
-@@ -252,6 +281,26 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
-               @"veryShortStandaloneWeekdaySymbols", @"quarterSymbols",
-               @"shortQuarterSymbols", @"standaloneQuarterSymbols",
-               @"shortStandaloneQuarterSymbols", nil]);
-+          locale = [attributes objectForKey: @"locale"];
-+          components = [NSLocale componentsFromLocaleIdentifier:
-+            [locale localeIdentifier]];
-+          if ([components objectForKey: @"calendar"] != nil)
-+            {
-+              NSMutableDictionary	*m = AUTORELEASE([components mutableCopy]);
-+
-+              /* macOS keeps the calendar apart from the locale. */
-+              [m removeObjectForKey: @"calendar"];
-+              locale = [NSLocale localeWithLocaleIdentifier:
-+                [NSLocale localeIdentifierFromComponents: m]];
-+              [attributes setObject: locale forKey: @"locale"];
-+              [attributes setObject: [self calendar] forKey: @"calendar"];
-+            }
-+          if (internal->_context != NSFormattingContextUnknown)
-+            {
-+              [attributes setObject: [NSNumber numberWithInteger:
-+                ICUContextFromFormattingContext(internal->_context)]
-+                forKey: @"formattingContext"];
-+            }
-         }
-       [attributes setObject: [NSNumber numberWithUnsignedInteger: behavior]
-                      forKey: @"formatterBehavior"];
-@@ -269,7 +318,7 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
- {
-   NSCalendarDate	*d;
- 
--  if (internal->_behavior == NSDateFormatterBehavior10_4)
-+  if (internal->_behavior != NSDateFormatterBehavior10_0)
-     {
-       NSDate	*parsed = [self dateFromString: string];
- 
-@@ -349,6 +398,16 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
-         }
-       if (self != nil && nil != attributes)
-         {
-+          id	context = [attributes objectForKey: @"formattingContext"];
-+
-+          if (context != nil)
-+            {
-+              attributes = AUTORELEASE([attributes mutableCopy]);
-+              [(NSMutableDictionary*)attributes setObject:
-+                [NSNumber numberWithInteger:
-+                formattingContextFromICUContext([context integerValue])]
-+                forKey: @"formattingContext"];
-+            }
-           GSPrivateSetFormatterAttributes(self, attributes,
-             [NSArray arrayWithObjects: @"formatterBehavior", @"locale",
-               @"calendar", @"timeZone", @"dateStyle", @"timeStyle", nil]);
-@@ -366,6 +425,7 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
-   if (self == nil)
-     return nil;
- 
-+  internal->_lenient = (flag ? YES : NO);
-   [self setDateFormat: format];
-   _allowsNaturalLanguage = flag;
-   internal->_behavior = NSDateFormatterBehavior10_0;
-@@ -420,54 +480,348 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
- 
- - (BOOL) generatesCalendarDates
- {
--  return NO; // FIXME
-+  return internal->_calendarDates;
- }
- 
- - (void) setGeneratesCalendarDates: (BOOL)flag
- {
--  return; // FIXME
-+  internal->_calendarDates = (flag ? YES : NO);
- }
- 
- - (BOOL) isLenient
- {
--#if GS_USE_ICU == 1
--  return (BOOL)udat_isLenient (internal->_formatter);
--#else
--  return NO;
--#endif
-+  return internal->_lenient;
- }
- 
- - (void) setLenient: (BOOL)flag
- {
-+  internal->_lenient = (flag ? YES : NO);
- #if GS_USE_ICU == 1
--  udat_setLenient (internal->_formatter, flag);
--#else
--  return;
-+  udat_setLenient (internal->_formatter, internal->_lenient);
- #endif
- }
  
 +#if GS_USE_ICU == 1 && U_ICU_VERSION_MAJOR_NUM >= 51
 +static UDisplayContext
@@ -315,12 +168,11 @@ index c3b8924..a3aab0d 100644
 +    }
 +}
 +#endif
- 
--- (NSDate*) dateFromString: (NSString*) string
++
 +/* A keyed archive keeps the context as ICU's display context. */
 +static NSInteger
 +ICUContextFromFormattingContext(NSFormattingContext context)
- {
++{
 +  switch (context)
 +    {
 +      case NSFormattingContextDynamic:			return -1;
@@ -346,13 +198,169 @@ index c3b8924..a3aab0d 100644
 +    }
 +}
 +
+ 
+ #define	GSInternal		NSDateFormatterInternal
+ #include	"GSInternal.h"
+@@ -105,6 +165,9 @@ - (id) init
+   internal->_behavior = _defaultBehavior;
+   internal->_locale = RETAIN([NSLocale currentLocale]);
+   internal->_tz = RETAIN([NSTimeZone defaultTimeZone]);
++  internal->_twoDigitStart = RETAIN([NSDate
++    dateWithTimeIntervalSinceReferenceDate: -1609459200.0]);
++  internal->_symbols = [NSMutableDictionary new];
+   
+   [self _resetUDateFormat];
+   
+@@ -113,6 +176,10 @@ - (id) init
+ 
+ - (BOOL) allowsNaturalLanguage
+ {
++  if (internal->_behavior != NSDateFormatterBehavior10_0)
++    {
++      return internal->_lenient;
++    }
+   return _allowsNaturalLanguage;
+ }
+ 
+@@ -132,6 +199,10 @@ - (id) copyWithZone: (NSZone*)zone
+       GS_COPY_INTERNAL(o, zone)
+       IF_NO_ARC(RETAIN(GSIVar(o,_locale));)
+       IF_NO_ARC(RETAIN(GSIVar(o,_tz));)
++      IF_NO_ARC(RETAIN(GSIVar(o,_twoDigitStart));)
++      IF_NO_ARC(RETAIN(GSIVar(o,_gregorianStart));)
++      IF_NO_ARC(RETAIN(GSIVar(o,_defaultDate));)
++      GSIVar(o,_symbols) = [internal->_symbols mutableCopy];
+       GSIVar(o,_settings) = [internal->_settings mutableCopyWithZone: zone];
+ #if GS_USE_ICU == 1
+       {
+@@ -203,6 +274,10 @@ - (void) dealloc
+     {
+       RELEASE(internal->_locale);
+       RELEASE(internal->_tz);
++      RELEASE(internal->_twoDigitStart);
++      RELEASE(internal->_gregorianStart);
++      RELEASE(internal->_defaultDate);
++      RELEASE(internal->_symbols);
+       RELEASE(internal->_settings);
+ #if GS_USE_ICU == 1
+       udat_close(internal->_formatter);
+@@ -236,12 +311,35 @@ - (void) encodeWithCoder: (NSCoder*)aCoder
+         }
+       else
+         {
++          NSLocale		*locale;
++          NSDictionary		*components;
++
+           behavior = NSDateFormatterBehavior10_4;
+           attributes = [NSMutableDictionary dictionary];
+           if (nil != internal->_settings)
+             {
+               [attributes addEntriesFromDictionary: internal->_settings];
+             }
++          locale = [attributes objectForKey: @"locale"];
++          components = [NSLocale componentsFromLocaleIdentifier:
++            [locale localeIdentifier]];
++          if ([components objectForKey: @"calendar"] != nil)
++            {
++              NSMutableDictionary	*m = AUTORELEASE([components mutableCopy]);
++
++              /* macOS keeps the calendar apart from the locale. */
++              [m removeObjectForKey: @"calendar"];
++              locale = [NSLocale localeWithLocaleIdentifier:
++                [NSLocale localeIdentifierFromComponents: m]];
++              [attributes setObject: locale forKey: @"locale"];
++              [attributes setObject: [self calendar] forKey: @"calendar"];
++            }
++          if (internal->_context != NSFormattingContextUnknown)
++            {
++              [attributes setObject: [NSNumber numberWithInteger:
++                ICUContextFromFormattingContext(internal->_context)]
++                forKey: @"formattingContext"];
++            }
+         }
+       [attributes setObject: [NSNumber numberWithUnsignedInteger: behavior]
+                      forKey: @"formatterBehavior"];
+@@ -259,7 +357,7 @@ - (BOOL) getObjectValue: (id*)anObject
+ {
+   NSCalendarDate	*d;
+ 
+-  if (internal->_behavior == NSDateFormatterBehavior10_4)
++  if (internal->_behavior != NSDateFormatterBehavior10_0)
+     {
+       NSDate	*parsed = [self dateFromString: string];
+ 
+@@ -339,6 +437,16 @@ - (id) initWithCoder: (NSCoder*)aCoder
+         }
+       if (self != nil && nil != attributes)
+         {
++          id	context = [attributes objectForKey: @"formattingContext"];
++
++          if (context != nil)
++            {
++              attributes = AUTORELEASE([attributes mutableCopy]);
++              [(NSMutableDictionary*)attributes setObject:
++                [NSNumber numberWithInteger:
++                formattingContextFromICUContext([context integerValue])]
++                forKey: @"formattingContext"];
++            }
+           GSPrivateSetFormatterAttributes(self, attributes,
+             [NSArray arrayWithObjects: @"formatterBehavior", @"locale",
+               @"calendar", @"timeZone", @"dateStyle", @"timeStyle", nil]);
+@@ -356,6 +464,7 @@ - (id) initWithDateFormat: (NSString*)format
+   if (self == nil)
+     return nil;
+ 
++  internal->_lenient = (flag ? YES : NO);
+   [self setDateFormat: format];
+   DESTROY(internal->_settings);
+   _allowsNaturalLanguage = flag;
+@@ -411,58 +520,303 @@ - (void) setFormatterBehavior: (NSDateFormatterBehavior)behavior
+ 
+ - (BOOL) generatesCalendarDates
+ {
+-  return NO; // FIXME
++  return internal->_calendarDates;
+ }
+ 
+ - (void) setGeneratesCalendarDates: (BOOL)flag
+ {
+   GSPrivateFormatterRecord(&internal->_settings, @"generatesCalendarDates",
+     [NSNumber numberWithBool: flag]);
+-  return; // FIXME
++  internal->_calendarDates = (flag ? YES : NO);
+ }
+ 
+ - (BOOL) isLenient
+ {
+-#if GS_USE_ICU == 1
+-  return (BOOL)udat_isLenient (internal->_formatter);
+-#else
+-  return NO;
+-#endif
++  return internal->_lenient;
+ }
+ 
+ - (void) setLenient: (BOOL)flag
+ {
+   GSPrivateFormatterRecord(&internal->_settings, @"lenient",
+     [NSNumber numberWithBool: flag]);
++  internal->_lenient = (flag ? YES : NO);
+ #if GS_USE_ICU == 1
+-  udat_setLenient (internal->_formatter, flag);
+-#else
+-  return;
++  udat_setLenient (internal->_formatter, internal->_lenient);
+ #endif
+ }
+ 
 +- (NSFormattingContext) formattingContext
 +{
 +  return internal->_context;
 +}
-+
+ 
+-- (NSDate*) dateFromString: (NSString*) string
 +- (void) setFormattingContext: (NSFormattingContext)context
-+{
+ {
 +  internal->_context = context;
 +  [self _resetUDateFormat];
 +}
@@ -636,7 +644,7 @@ index c3b8924..a3aab0d 100644
    
    free(text);
    return result;
-@@ -476,6 +830,23 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
+@@ -471,6 +825,23 @@ - (NSDate*) dateFromString: (NSString*) string
  #endif
  }
  
@@ -660,7 +668,7 @@ index c3b8924..a3aab0d 100644
  - (NSString*) stringFromDate: (NSDate*)date
  {
    NSString	*result = nil;
-@@ -521,7 +892,38 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
+@@ -516,7 +887,38 @@ - (BOOL) getObjectValue: (out id*) obj
                    range: (inout NSRange*) range
                    error: (out NSError **) error
  {
@@ -700,7 +708,7 @@ index c3b8924..a3aab0d 100644
  }
  
  - (void) setDateFormat: (NSString*)string
-@@ -576,12 +978,12 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
+@@ -577,13 +979,13 @@ - (void) setCalendar: (NSCalendar*)calendar
  
  - (NSDate*) defaultDate
  {
@@ -710,12 +718,13 @@ index c3b8924..a3aab0d 100644
  
  - (void) setDefaultDate: (NSDate*)date
  {
+   GSPrivateFormatterRecord(&internal->_settings, @"defaultDate", date);
 -  return; // FIXME
 +  ASSIGNCOPY(internal->_defaultDate, date);
  }
  
  - (NSLocale*) locale
-@@ -615,25 +1017,13 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
+@@ -627,26 +1029,14 @@ - (void) setTimeZone: (NSTimeZone*)tz
  
  - (NSDate*) twoDigitStartDate
  {
@@ -731,6 +740,7 @@ index c3b8924..a3aab0d 100644
  
  - (void) setTwoDigitStartDate: (NSDate*)date
  {
+   GSPrivateFormatterRecord(&internal->_settings, @"twoDigitStartDate", date);
 -#if GS_USE_ICU == 1
 -  UErrorCode err = U_ZERO_ERROR;
 -  udat_set2DigitYearStart (internal->_formatter,
@@ -744,10 +754,10 @@ index c3b8924..a3aab0d 100644
  }
  
  
-@@ -650,7 +1040,16 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
- 
+@@ -664,7 +1054,16 @@ - (NSString*) AMSymbol
  - (void) setAMSymbol: (NSString*) string
  {
+   GSPrivateFormatterRecord(&internal->_settings, @"AMSymbol", string);
 -  return;
 +#if GS_USE_ICU == 1
 +  NSMutableArray	*array;
@@ -762,10 +772,10 @@ index c3b8924..a3aab0d 100644
  }
  
  - (NSString*) PMSymbol
-@@ -666,7 +1065,16 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
- 
+@@ -681,7 +1080,16 @@ - (NSString*) PMSymbol
  - (void) setPMSymbol: (NSString*)string
  {
+   GSPrivateFormatterRecord(&internal->_settings, @"PMSymbol", string);
 -  return;
 +#if GS_USE_ICU == 1
 +  NSMutableArray	*array;
@@ -780,7 +790,7 @@ index c3b8924..a3aab0d 100644
  }
  
  - (NSArray*) weekdaySymbols
-@@ -761,12 +1169,28 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
+@@ -782,13 +1190,29 @@ - (void) setEraSymbols: (NSArray*)array
  
  - (NSDate*) gregorianStartDate
  {
@@ -805,13 +815,14 @@ index c3b8924..a3aab0d 100644
  
  - (void) setGregorianStartDate: (NSDate*)date
  {
+   GSPrivateFormatterRecord(&internal->_settings, @"gregorianStartDate", date);
 -  return;
 +  ASSIGNCOPY(internal->_gregorianStart, date);
 +  [self _resetUDateFormat];
  }
  
  - (NSArray*) longEraSymbols
-@@ -971,7 +1395,7 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
+@@ -1013,7 +1437,7 @@ - (void) setStandaloneWeekdaySymbols: (NSArray*)array
  - (NSArray*) veryShortWeekdaySymbols
  {
  #if GS_USE_ICU == 1
@@ -820,18 +831,18 @@ index c3b8924..a3aab0d 100644
  #else
    return nil;
  #endif
-@@ -980,7 +1404,7 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
- - (void) setVeryShortWeekdaySymbols: (NSArray*)array
- {
+@@ -1024,7 +1448,7 @@ - (void) setVeryShortWeekdaySymbols: (NSArray*)array
+   GSPrivateFormatterRecord(&internal->_settings, @"veryShortWeekdaySymbols",
+     array);
  #if GS_USE_ICU == 1
 -  [self _setSymbols: array : UDAT_SHORT_WEEKDAYS];
 +  [self _setSymbols: array : UDAT_NARROW_WEEKDAYS];
  #else
    return;
  #endif
-@@ -1062,6 +1486,18 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
- - (void) setDoesRelativeDateFormatting: (BOOL)flag
- {
+@@ -1110,6 +1534,18 @@ - (void) setDoesRelativeDateFormatting: (BOOL)flag
+   GSPrivateFormatterRecord(&internal->_settings, @"doesRelativeDateFormatting",
+     [NSNumber numberWithBool: flag]);
    internal->_relative = (flag ? YES : NO);
 +  /* As on macOS, a relative date reads as a list item ("Today"). */
 +  if (internal->_relative
@@ -848,7 +859,7 @@ index c3b8924..a3aab0d 100644
  }
  @end
  
-@@ -1121,6 +1557,40 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
+@@ -1169,6 +1605,40 @@ - (void) _resetUDateFormat
    if (pat)
      free(pat);
    free(tzID);
@@ -889,7 +900,7 @@ index c3b8924..a3aab0d 100644
  #else
    return;
  #endif
-@@ -1133,6 +1603,7 @@ symbolRange(NSInteger symbol, int *from)
+@@ -1181,6 +1651,7 @@ - (void) _resetUDateFormat
    switch (symbol)
      {
        case UDAT_SHORT_WEEKDAYS:
@@ -897,7 +908,7 @@ index c3b8924..a3aab0d 100644
        case UDAT_STANDALONE_NARROW_WEEKDAYS:
        case UDAT_STANDALONE_SHORT_WEEKDAYS:
        case UDAT_STANDALONE_WEEKDAYS:
-@@ -1151,11 +1622,31 @@ symbolRange(NSInteger symbol, int *from)
+@@ -1199,11 +1670,31 @@ - (void) _resetUDateFormat
  
  - (void) _setSymbols: (NSArray*)array : (NSInteger)symbol
  {
@@ -929,7 +940,7 @@ index c3b8924..a3aab0d 100644
    if ([array count] == count - idx)
      {
        while (idx < count)
-@@ -1163,7 +1654,7 @@ symbolRange(NSInteger symbol, int *from)
+@@ -1211,7 +1702,7 @@ - (void) _setSymbols: (NSArray*)array : (NSInteger)symbol
            int           length;
            UChar         *value;
            UErrorCode    err = U_ZERO_ERROR;
@@ -939,10 +950,10 @@ index c3b8924..a3aab0d 100644
            length = [string length];
            value = malloc(sizeof(unichar) * length);
 diff --git a/Source/NSHTTPCookie.m b/Source/NSHTTPCookie.m
-index a0b2223..5efb6ce 100644
+index a0b2223a7..5efb6cebb 100644
 --- a/Source/NSHTTPCookie.m
 +++ b/Source/NSHTTPCookie.m
-@@ -715,6 +715,7 @@ _setCookieKey(NSMutableDictionary *dict, NSString *key, NSString *value)
+@@ -715,6 +715,7 @@ static BOOL skipSpace(pldata *pld)
        [formatter setDateFormat: @"EEE, dd-MMM-yyyy HH:mm:ss zzz"];
        [formatter setLocale: locale];
        [formatter setTimeZone: gmtTimeZone];
@@ -952,7 +963,7 @@ index a0b2223..5efb6ce 100644
        if (expireDate)
 diff --git a/Tests/base/NSDateFormatter/settings.m b/Tests/base/NSDateFormatter/settings.m
 new file mode 100644
-index 0000000..e0ca01e
+index 000000000..e0ca01e2b
 --- /dev/null
 +++ b/Tests/base/NSDateFormatter/settings.m
 @@ -0,0 +1,227 @@
@@ -1185,7 +1196,7 @@ index 0000000..e0ca01e
 +}
 diff --git a/Tests/base/NSDateFormatter/strictParsing.m b/Tests/base/NSDateFormatter/strictParsing.m
 new file mode 100644
-index 0000000..a7977dd
+index 000000000..a7977dde5
 --- /dev/null
 +++ b/Tests/base/NSDateFormatter/strictParsing.m
 @@ -0,0 +1,393 @@
@@ -1583,5 +1594,5 @@ index 0000000..a7977dd
 +  return 0;
 +}
 -- 
-2.43.0
+2.50.1 (Apple Git-155)
 
