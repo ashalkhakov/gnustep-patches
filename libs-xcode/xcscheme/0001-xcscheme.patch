@@ -1,4 +1,4 @@
-From 822adc210acbc29ea2b44fe4ffb68b2928043357 Mon Sep 17 00:00:00 2001
+From a0c13688e094ce3ef71e9e1fbb384742242c3708 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Fri, 18 Dec 2026 15:45:35 +0500
 Subject: [PATCH] XCScheme reads a scheme: what it builds, runs and tests
@@ -23,7 +23,8 @@ BuildableReference, its container taken from the scheme's folder.
 and every user's, by name; a workspace adds those of the projects it
 lists, and a project with none gets the ones Xcode creates: one per
 target that isn't a test bundle, built and run in Debug, testing the
-test targets that depend on it or that it hosts.
+test targets that depend on it or that it hosts, and one per test
+target no other scheme tests.
 
 The test action reads its scheme with XCScheme, and -schemeNames lists
 XCScheme's.  buildtool -scheme builds the targets the scheme builds for
@@ -40,17 +41,17 @@ run-buildtool-test-action.sh checks -scheme's targets and configuration.
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
  .../xcshareddata/xcschemes/CalcApp.xcscheme   |  78 ++
- Tests/main.m                                  | 142 +++-
+ Tests/main.m                                  | 148 +++-
  Tests/run-buildtool-test-action.sh            |  10 +
  Tools/buildtool/ToolDelegate.m                |  73 +-
  XCode/GNUmakefile                             |   2 +
  XCode/PBXProject+Testing.h                    |   5 +-
- XCode/PBXProject+Testing.m                    | 263 +------
- XCode/XCScheme.h                              | 232 ++++++
- XCode/XCScheme.m                              | 732 ++++++++++++++++++
+ XCode/PBXProject+Testing.m                    | 263 +-----
+ XCode/XCScheme.h                              | 233 ++++++
+ XCode/XCScheme.m                              | 764 ++++++++++++++++++
  XCode/XCode.h                                 |   1 +
  libs-xcode.xcodeproj/project.pbxproj          |   8 +
- 11 files changed, 1288 insertions(+), 258 deletions(-)
+ 11 files changed, 1327 insertions(+), 258 deletions(-)
  create mode 100644 Tests/Fixtures/Xcode/unit-tests/Calc.xcodeproj/xcshareddata/xcschemes/CalcApp.xcscheme
  create mode 100644 XCode/XCScheme.h
  create mode 100644 XCode/XCScheme.m
@@ -140,7 +141,7 @@ index 0000000..bca575a
 +   </ArchiveAction>
 +</Scheme>
 diff --git a/Tests/main.m b/Tests/main.m
-index c8aedd6..dca19a6 100644
+index c8aedd6..659b8bd 100644
 --- a/Tests/main.m
 +++ b/Tests/main.m
 @@ -11,6 +11,7 @@
@@ -161,7 +162,7 @@ index c8aedd6..dca19a6 100644
        @"the project lists its shared schemes");
  
    en = [[project targets] objectEnumerator];
-@@ -764,6 +766,143 @@ - (BOOL) build
+@@ -764,6 +766,149 @@ - (BOOL) build
    [manager changeCurrentDirectoryPath: originalDirectory];
  }
  
@@ -273,10 +274,16 @@ index c8aedd6..dca19a6 100644
 +
 +  schemes = [XCScheme schemesInContainer: copied];
 +  testAssert ([[schemes valueForKey: @"name"]
-+                  isEqual: [NSArray arrayWithObjects: @"CalcApp",
++                  isEqual: [NSArray arrayWithObjects: @"CalcApp", @"CalcTests",
 +                                                      @"CalcTool", nil]],
 +              @"a project with no schemes has one for each target that is "
-+              @"not a test bundle, as Xcode creates them");
++              @"not a test bundle, and one for each test target no other "
++              @"tests, as Xcode creates them");
++  created = schemeNamed (schemes, @"CalcTests");
++  testAssert ([created runnable] == nil
++                  && [[created testTargetNames]
++                      isEqual: [NSArray arrayWithObject: @"CalcTests"]],
++              @"a test target no other tests has a scheme testing it");
 +  created = schemeNamed (schemes, @"CalcApp");
 +  testAssert ([created filename] == nil && ![created isShared],
 +              @"a created scheme has no file");
@@ -295,7 +302,7 @@ index c8aedd6..dca19a6 100644
 +
 +  schemes = [XCScheme schemesInContainer: workspace];
 +  testAssert ([[schemes valueForKey: @"name"]
-+                  isEqual: [NSArray arrayWithObjects: @"CalcApp",
++                  isEqual: [NSArray arrayWithObjects: @"CalcApp", @"CalcTests",
 +                                                      @"CalcTool", nil]],
 +              @"a workspace has the schemes of the projects it lists");
 +
@@ -305,7 +312,7 @@ index c8aedd6..dca19a6 100644
  int
  main (int argc, const char **argv, char **env)
  {
-@@ -789,6 +928,7 @@ - (BOOL) build
+@@ -789,6 +934,7 @@ - (BOOL) build
    testLanguageFlags ();
    testSystemLinkLibraries ();
    testProjectListingAndBuildSettings ();
@@ -805,10 +812,10 @@ index 1575f9f..ea9c0ad 100644
        [NSMutableArray arrayWithArray: [options objectForKey: @"only"]];
 diff --git a/XCode/XCScheme.h b/XCode/XCScheme.h
 new file mode 100644
-index 0000000..19062f8
+index 0000000..c2448ca
 --- /dev/null
 +++ b/XCode/XCScheme.h
-@@ -0,0 +1,232 @@
+@@ -0,0 +1,233 @@
 +/*
 +   Copyright (C) 2026 Free Software Foundation, Inc.
 +
@@ -947,10 +954,11 @@ index 0000000..19062f8
 +
 +/**
 + * Returns <var>project</var>'s schemes, as +schemesInContainer: finds
-+ * them, or, when its folder has none, one for each target that is not a
-+ * test bundle, as Xcode creates them: it builds and runs the target in the
-+ * Debug configuration (else the first), and tests the test targets that
-+ * depend on it or that it hosts.
++ * them, or, when its folder has none, the ones Xcode creates: one for each
++ * target that is not a test bundle, which builds and runs the target in the
++ * Debug configuration (else the first) and tests the test targets that
++ * depend on it or that it hosts; and one for each test target no other
++ * tests, which builds and tests it.
 + */
 ++ (NSArray *) schemesOfProject: (PBXProject *)project;
 +
@@ -1043,10 +1051,10 @@ index 0000000..19062f8
 +#endif
 diff --git a/XCode/XCScheme.m b/XCode/XCScheme.m
 new file mode 100644
-index 0000000..24c5a4c
+index 0000000..9b637f0
 --- /dev/null
 +++ b/XCode/XCScheme.m
-@@ -0,0 +1,732 @@
+@@ -0,0 +1,764 @@
 +/*
 +   Copyright (C) 2026 Free Software Foundation, Inc.
 +
@@ -1416,6 +1424,38 @@ index 0000000..24c5a4c
 +              [scheme->_testables addObject: [test name]];
 +            }
 +        }
++      [schemes addObject: scheme];
++    }
++
++  en = [[project targets] objectEnumerator];
++  while ((target = [en nextObject]) != nil)
++    {
++      NSEnumerator *made = [schemes objectEnumerator];
++      XCScheme *other = nil;
++      XCScheme *scheme = nil;
++      BOOL tested = NO;
++
++      if (!GSXCIsTestTarget (target))
++        {
++          continue;
++        }
++      while ((other = [made nextObject]) != nil && !tested)
++        {
++          tested = [[other testTargetNames] containsObject: [target name]];
++        }
++      if (tested)
++        {
++          continue;
++        }
++      scheme = AUTORELEASE ([[self alloc]
++          _initWithName: [target name]
++              directory: [path stringByDeletingLastPathComponent]]);
++      ASSIGN (scheme->_launchConfiguration, configuration);
++      ASSIGN (scheme->_testConfiguration, configuration);
++      [scheme->_buildReferences
++          addObject: [XCBuildableReference referenceToTarget: target
++                                                   inProject: projectFile]];
++      [scheme->_testables addObject: [target name]];
 +      [schemes addObject: scheme];
 +    }
 +  return [schemes sortedArrayUsingFunction: GSXCCompareSchemes context: NULL];
