@@ -12,7 +12,7 @@ works.
 
 ## Carried
 
-113 fixes.  "Used by" names who needs it; "(none: …)" means no other
+112 fixes.  "Used by" names who needs it; "(none: …)" means no other
 repository holds a copy of the patch, only this one.
 
 | Fix | Project | Test | Pull request | Used by |
@@ -26,7 +26,6 @@ repository holds a copy of the patch, only this one.
 | `nsdateformatter-settings` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`); held: rfm's check in Tests/base/NSDateFormatter/general.m (#593) has a default formatter parse "24:00:00", which macOS's strict default refuses; to be asked first. Also open: on Windows (ICU 78.3) a lenient "MM" parse of "13" gives 2001-01-01 00:00:02, with or without it; ICU alone gives 00:00:00 | (none: ORMKit's apps use it from here) |
 | `nsnumberformatter-settings` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`) | (none: ORMKit's apps use it from here) |
 | `nsdate-tagged-roundtrip` | libs-base | test | [#981](https://github.com/gnustep/libs-base/pull/981) | (none: ORMKit uses it from here) |
-| `calendardate-distant-years` | libs-base | test | [#980](https://github.com/gnustep/libs-base/pull/980) | (none: ORMKit uses it from here) |
 | `nscalendar-modern-api` | libs-base | test | not sent yet | (none: LogBook uses it from here) |
 | `popover-placement` | libs-gui | test | not sent yet | (none: UDCodeKit places its own child windows meanwhile) |
 | `arraycontroller-arrange-eagerly` | libs-gui | test | not sent yet | (none: Logbook's LBEntityController will drop its workaround) |
@@ -108,7 +107,7 @@ repository holds a copy of the patch, only this one.
 | `mingw-blocksruntime-name` | libdispatch | none (libdispatch.dll does not load on MinGW; the Windows stack check is the test) | not sent yet | (none: the Windows stack uses it from here) |
 | `windows-listening-socket-read` | libdispatch | none (GCDWebServer's Windows smoke test is the check: it listens but never accepts without it) | not sent yet | (none: the Windows stack uses it from here) |
 | `windows-walltime-timer` | libdispatch | test (`tests/dispatch_timer_wall.c`) | not sent yet | (none: WorkflowKit uses it from here) |
-| `kvo-nested-value-kept` | libs-base | test | not sent yet | (none: Logbook uses it from here) |
+| `kvo-nested-value-kept` | libs-base | test | [#982](https://github.com/gnustep/libs-base/pull/982) | (none: Logbook uses it from here) |
 | `tablecolumn-binds-table` | libs-gui | test | not sent yet | (none: Logbook uses it from here) |
 | `xib-custom-view-identifier` | libs-gui | test | not sent yet | (none: Logbook uses it from here) |
 | `pdf-lent-image` | cairo | repro (`pdf-pad-win32.c`) | not sent yet (by hand) | (none: the Windows stack builds cairo with it) |
@@ -199,6 +198,7 @@ repository holds a copy of the patch, only this one.
 | `nsbundle-windows-exe` | libs-base | [#964](https://github.com/gnustep/libs-base/pull/964) | merged as 4b3bda71d (2026-12-15) |
 | `bplist-collections-by-identity` | libs-base | [#948](https://github.com/gnustep/libs-base/pull/948) | merged as d9af1bf45 (2026-12-14) |
 | `bundle-load-and-return-error` | libs-base | [#811](https://github.com/gnustep/libs-base/pull/811) | merged as 4458f4925 (2026-10-09) |
+| `calendardate-distant-years` | libs-base | [#980](https://github.com/gnustep/libs-base/pull/980) | merged as 2b28b693e (2026-12-18) |
 | `collection-copy-is-shallow` | libs-base | [#975](https://github.com/gnustep/libs-base/pull/975) | merged as 4ab35196a (2026-12-17) |
 | `compound-predicate-empty-format` | libs-base | [#928](https://github.com/gnustep/libs-base/pull/928) | merged as 0b7bde689 (2026-12-11) |
 | `copied-attribute-doc-leak` | libs-base | [#973](https://github.com/gnustep/libs-base/pull/973) | merged as 52d5de005 (2026-12-17) |
