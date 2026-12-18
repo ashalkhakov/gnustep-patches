@@ -1,8 +1,7 @@
-From 75762fd36ce305582aabae308bcbcb1b47229dc8 Mon Sep 17 00:00:00 2001
+From ba897a979447ab28a2f0fa529001735cafdf6e7c Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Mon, 19 Oct 2026 17:47:26 +0000
-Subject: [PATCH] NSDate: keep intervals a small date cannot hold in a heap
- object
+Subject: [PATCH] NSDate: keep intervals a small date cannot hold in an NSGDate
 
 A small (tagged) date keeps the sign and fraction of its interval and
 an 8-bit signed exponent, rebased by 0x3EF, so it can hold exactly the
@@ -25,10 +24,13 @@ and archiving all saw the wrong value; only an NSDate subclass of the
 caller's own kept the right one, and compared unequal to the date made
 from the same interval.
 
-Now an interval whose exponent does not fit is kept in a GSHeapDate, a
-plain NSDate subclass holding the double, as macOS falls back from
-__NSTaggedDate to __NSDate.  Everything else is unchanged and stays a
-small date, distantPast and distantFuture among them.  Every
+Now an interval whose exponent does not fit is kept in an NSGDate, the
+concrete date class of builds without small objects, as macOS falls
+back from __NSTaggedDate to __NSDate.  NSGDate is now built with small
+dates too, and GSSmallDate is its subclass, so the two share NSGDate's
+methods: these read the interval from a small date's pointer and from
+an NSGDate's instance variable.  Everything else is unchanged and
+stays a small date, distantPast and distantFuture among them.  Every
 NSTimeInterval now comes back with the same bits, -0.0 included.
 NaN is still refused by -initWithTimeIntervalSinceReferenceDate:.
 
@@ -40,22 +42,32 @@ edges of the encoding, 100000 random bit patterns and 100000 random
 dates (fixed seed) for an exact round trip through the accessors,
 keyed and unkeyed archiving, -isEqual:, -compare: and -hash against a
 date that is not a small one.  Without the change 8 of its 11 checks
-fail on Windows; with it they pass, and so do the NSDate and
-NSKeyedArchiver tests.  GCC's runtime has no small objects, so there
+fail on Windows and on Linux with libobjc2; with it they pass, and so
+do the NSDate, NSCalendarDate and NSKeyedArchiver tests, with no new
+leaks under valgrind.  GCC's runtime has no small objects, so there
 they pass either way.
 
 Patch done with help of AI.
 ---
- Source/NSDate.m               |  64 ++++++++++---
- Tests/base/NSDate/roundtrip.m | 176 ++++++++++++++++++++++++++++++++++
- 2 files changed, 226 insertions(+), 14 deletions(-)
+ Source/NSDate.m               |  87 ++++++++++++-----
+ Source/NSDatePrivate.h        |  11 ++-
+ Tests/base/NSDate/roundtrip.m | 179 ++++++++++++++++++++++++++++++++++
+ 3 files changed, 246 insertions(+), 31 deletions(-)
  create mode 100644 Tests/base/NSDate/roundtrip.m
 
 diff --git a/Source/NSDate.m b/Source/NSDate.m
-index 6675c0739..72b0d933a 100644
+index ccd7cf8c7..759c32e2c 100644
 --- a/Source/NSDate.m
 +++ b/Source/NSDate.m
-@@ -97,25 +97,23 @@
+@@ -63,6 +63,7 @@
+ static BOOL	debug = NO;
+ static Class	abstractClass = nil;
+ static Class	concreteClass = nil;
++static Class	gdateClass = nil;
+ static Class	calendarClass = nil;
+ 
+ static gs_mutex_t       classLock = GS_MUTEX_INIT_STATIC;
+@@ -97,25 +98,23 @@
   * 1. Take the 11-bit unsigned exponent and sign-extend it to a
   *   64-bit signed integer.
   * 2. Subtract a new secondary bias of 0x3EF from the exponent.
@@ -83,7 +95,7 @@ index 6675c0739..72b0d933a 100644
 + * exactly the magnitudes in [2^-144, 2^112): every date from about
 + * 4e-44 second away from the reference date to about 5e33 seconds away.
 + * Any other interval (zero, subnormals, huge values, infinities) is kept
-+ * in a GSHeapDate instead.
++ * in an NSGDate instead.
   *
   * So how does decompression work?
 - * 1. Sign extend the 7-bit signed exponent to a 64-bit signed integer.
@@ -91,20 +103,23 @@ index 6675c0739..72b0d933a 100644
   * 2. Add the secondary bias of 0x3EF to the exponent.
   * 3. Cast the result to an unsigned 11-bit integer.
   *
-@@ -139,6 +137,12 @@
+@@ -132,10 +131,13 @@
+ #define SMALL_DATE_MASK 6
+ #define EXPONENT_BIAS 0x3EF
+ 
+-#define GET_INTERVAL(obj) decompressTimeInterval((uintptr_t)obj)
++#define GET_INTERVAL(obj) (isSmallDate(obj) \
++  ? decompressTimeInterval((uintptr_t)obj) \
++  : ((NSGDate*)obj)->_seconds_since_ref)
+ #define SET_INTERVAL(obj, interval) (obj = (id)(compressTimeInterval(interval) | SMALL_DATE_MASK))
+ 
+-#define IS_CONCRETE_CLASS(obj) isSmallDate(obj)
++#define IS_CONCRETE_CLASS(obj) \
++  (isSmallDate(obj) || [obj isKindOfClass: gdateClass])
  
  #define CREATE_SMALL_DATE(interval) (id)(compressTimeInterval(interval) | SMALL_DATE_MASK)
  
-+@interface GSHeapDate : NSDate
-+{
-+  NSTimeInterval _seconds_since_ref;
-+}
-+@end
-+
- union CompressedDouble {
-   uintptr_t data;
-   struct {
-@@ -214,6 +218,21 @@ static __attribute__((always_inline)) NSTimeInterval
+@@ -214,6 +216,21 @@ static __attribute__((always_inline)) NSTimeInterval
    return d.val;
  }
  
@@ -120,65 +135,146 @@ index 6675c0739..72b0d933a 100644
 +    {
 +      return CREATE_SMALL_DATE(interval);
 +    }
-+  return [[GSHeapDate alloc] initWithTimeIntervalSinceReferenceDate: interval];
++  return [[NSGDate alloc] initWithTimeIntervalSinceReferenceDate: interval];
 +}
 +
  static __attribute__((always_inline)) BOOL
  isSmallDate(id obj)
  {
-@@ -373,7 +392,7 @@ - (id) initWithTimeIntervalSinceReferenceDate: (NSTimeInterval)secs
-     }
-   return self;
- #else
--  return CREATE_SMALL_DATE(secs);
-+  return createDate(secs);
+@@ -247,10 +264,10 @@ @interface	GSDateFuture : GSDateSingle
+ 
  #endif
+ 
+-@implementation DATE_CONCRETE_CLASS_NAME
+-
+ #if USE_SMALL_DATE
+ 
++@implementation GSSmallDate
++
+ + (void) load
+ {
+   useSmallDate = objc_registerSmallObjectClass_np(self, SMALL_DATE_MASK);
+@@ -327,7 +344,32 @@ - (NSUInteger) sizeOfInstance
+   return 0;
  }
  
-@@ -399,7 +418,7 @@ - (id) initWithCoder: (NSCoder*)coder
-     }
-   return self;
- #else
--  return CREATE_SMALL_DATE(secondsSinceRef);
-+  return createDate(secondsSinceRef);
- #endif
- }
- 
-@@ -702,6 +721,23 @@ - (id) initWithTimeIntervalSinceReferenceDate: (NSTimeInterval)secs
- 
- @end
- 
-+#else
-+
-+@implementation GSHeapDate
-+
+-#else
 +- (id) initWithTimeIntervalSinceReferenceDate: (NSTimeInterval)secs
 +{
-+  _seconds_since_ref = secs;
-+  return self;
++  return createDate(secs);
 +}
 +
-+- (NSTimeInterval) timeIntervalSinceReferenceDate
++- (id) initWithCoder: (NSCoder*)coder
 +{
-+  return _seconds_since_ref;
++  double secondsSinceRef;
++
++  if ([coder allowsKeyedCoding])
++    {
++      secondsSinceRef = [coder decodeDoubleForKey: @"NS.time"];
++    }
++  else
++    {
++      [coder decodeValueOfObjCType: @encode(NSTimeInterval)
++                                at: &secondsSinceRef];
++    }
++  return createDate(secondsSinceRef);
 +}
 +
 +@end
 +
- #endif // USE_SMALL_DATE == 0
++#endif
++
++@implementation NSGDate
  
- static NSString*
+ + (void) initialize
+ {
+@@ -337,8 +379,6 @@ + (void) initialize
+     }
+ }
+ 
+-#endif
+-
+ // NSDate initialization
+ 
+ - (instancetype) init
+@@ -366,15 +406,11 @@ - (id) initWithTimeIntervalSinceReferenceDate: (NSTimeInterval)secs
+     }
+ #endif
+ 
+-#if    USE_SMALL_DATE == 0
+   if (nil != (self = [super initWithTimeIntervalSinceReferenceDate: secs]))
+     {
+       _seconds_since_ref = secs;
+     }
+   return self;
+-#else
+-  return CREATE_SMALL_DATE(secs);
+-#endif
+ }
+ 
+ - (id) initWithCoder: (NSCoder*)coder
+@@ -391,16 +427,12 @@ - (id) initWithCoder: (NSCoder*)coder
+                                 at: &secondsSinceRef];
+     }
+ 
+-#if    USE_SMALL_DATE == 0
+   if (nil != (self = [super
+     initWithTimeIntervalSinceReferenceDate: secondsSinceRef]))
+     {
+       _seconds_since_ref = secondsSinceRef;
+     }
+   return self;
+-#else
+-  return CREATE_SMALL_DATE(secondsSinceRef);
+-#endif
+ }
+ 
+ // NSDate Hashing, Comparison and Equality
+@@ -743,6 +775,7 @@ + (void) initialize
+       [self setVersion: 1];
+       abstractClass = self;
+       concreteClass = [DATE_CONCRETE_CLASS_NAME class];
++      gdateClass = [NSGDate class];
+       calendarClass = [NSCalendarDate class];
+     }
+ }
+diff --git a/Source/NSDatePrivate.h b/Source/NSDatePrivate.h
+index 15ea55768..b8154d173 100644
+--- a/Source/NSDatePrivate.h
++++ b/Source/NSDatePrivate.h
+@@ -30,11 +30,14 @@
+ #define DATE_CONCRETE_CLASS_NAME NSGDate
+ #endif
+ 
+-@interface DATE_CONCRETE_CLASS_NAME : NSDate
+-#if USE_SMALL_DATE == 0
++@interface NSGDate : NSDate
+ {
+ @public
+   NSTimeInterval _seconds_since_ref;
+ }
+-#endif
+-@end
+\ No newline at end of file
++@end
++
++#if USE_SMALL_DATE
++@interface GSSmallDate : NSGDate
++@end
++#endif
+\ No newline at end of file
 diff --git a/Tests/base/NSDate/roundtrip.m b/Tests/base/NSDate/roundtrip.m
 new file mode 100644
-index 000000000..1563eec21
+index 000000000..31c1f6734
 --- /dev/null
 +++ b/Tests/base/NSDate/roundtrip.m
-@@ -0,0 +1,176 @@
+@@ -0,0 +1,179 @@
 +#import "ObjectTesting.h"
 +#import <Foundation/NSArchiver.h>
 +#import <Foundation/NSAutoreleasePool.h>
 +#import <Foundation/NSDate.h>
 +#import <Foundation/NSKeyedArchiver.h>
++#import <Foundation/NSTimeZone.h>
 +#include <float.h>
 +#include <math.h>
 +#include <string.h>
@@ -288,6 +384,8 @@ index 000000000..1563eec21
 +  unsigned		i;
 +  NSDate		*z;
 +  NSDate		*nz;
++
++  [NSTimeZone setDefaultTimeZone: [NSTimeZone timeZoneForSecondsFromGMT: 0]];
 +
 +  START_SET("intervals round-trip through NSDate")
 +    for (i = 0; i < n; i++)
