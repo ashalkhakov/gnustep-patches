@@ -1,4 +1,4 @@
-From 0997127040213ef8109cf4b0e857637311df9303 Mon Sep 17 00:00:00 2001
+From 4a72c34960253471ce11cf4c12360e418c69b05e Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Tue, 20 Oct 2026 12:15:15 +0500
 Subject: [PATCH] NSCalendar: implement the 10.9 API
@@ -37,7 +37,7 @@ Writing them turned up faults in what was there:
   does, so changing a calendar does not change components holding it.
 - -rangeOfUnit:startDate:interval:forDate: took the end of a day as the
   start plus a day on the clock, so a day without a midnight (Sao Paulo,
-  2018-11-04) was 24 hours, and with two midnights (Havana, 2023-11-05)
+  2017-10-15) was 24 hours, and with two midnights (Havana, 2023-11-05)
   it began at the second.  Units are now measured from the first moment
   of one to the first moment of the next; a repeated wall time resolves
   to its first instance everywhere, as on macOS.  Quarters and week-based
@@ -100,14 +100,14 @@ Patch done with help of AI.
  Headers/Foundation/NSCalendar.h       |  183 ++-
  Source/NSCalendar.m                   | 1889 ++++++++++++++++++++-----
  Source/externs.m                      |   10 +-
- Tests/base/NSCalendar/features-10-9.m |  848 +++++++++++
+ Tests/base/NSCalendar/features-10-9.m |  846 +++++++++++
  Tests/base/NSCalendar/nextDate.m      | 1123 +++++++++++++++
- 5 files changed, 3718 insertions(+), 335 deletions(-)
+ 5 files changed, 3716 insertions(+), 335 deletions(-)
  create mode 100644 Tests/base/NSCalendar/features-10-9.m
  create mode 100644 Tests/base/NSCalendar/nextDate.m
 
 diff --git a/Headers/Foundation/NSCalendar.h b/Headers/Foundation/NSCalendar.h
-index 07951fa46..673e53be6 100644
+index 07951fa46..614e25fbf 100644
 --- a/Headers/Foundation/NSCalendar.h
 +++ b/Headers/Foundation/NSCalendar.h
 @@ -30,6 +30,7 @@
@@ -213,9 +213,9 @@ index 07951fa46..673e53be6 100644
 +- (NSDate *) startOfDayForDate: (NSDate *)date;
 +
 +/** Returns all the components of date, as if the receiver were in the
-+ * time zone timezone, with the calendar and time zone set.
++ * time zone tz, with the calendar and time zone set.
 + */
-+- (NSDateComponents *) componentsInTimeZone: (NSTimeZone *)timezone
++- (NSDateComponents *) componentsInTimeZone: (NSTimeZone *)tz
 +                                   fromDate: (NSDate *)date;
 +
 +/** Compares two dates down to the given unit; smaller units are ignored.
@@ -350,7 +350,7 @@ index 07951fa46..673e53be6 100644
  
  @end
 diff --git a/Source/NSCalendar.m b/Source/NSCalendar.m
-index 6c3d6bea4..a6be693c0 100644
+index 6c3d6bea4..db74a9c0d 100644
 --- a/Source/NSCalendar.m
 +++ b/Source/NSCalendar.m
 @@ -22,6 +22,7 @@
@@ -1686,12 +1686,12 @@ index 6c3d6bea4..a6be693c0 100644
 +  return nil;
 +}
 +
-+- (NSDateComponents*) componentsInTimeZone: (NSTimeZone*)timezone
++- (NSDateComponents*) componentsInTimeZone: (NSTimeZone*)tz
 +                                  fromDate: (NSDate*)date
 +{
 +  NSCalendar	*cal = AUTORELEASE([self copy]);
 +
-+  [cal setTimeZone: timezone];
++  [cal setTimeZone: tz];
 +  return [cal components: NSCalendarUnitEra | NSCalendarUnitYear
 +    | NSCalendarUnitMonth | NSCalendarUnitDay | NSCalendarUnitHour
 +    | NSCalendarUnitMinute | NSCalendarUnitSecond | NSCalendarUnitWeekday
@@ -2507,10 +2507,10 @@ index 8a9f41fcd..f89a3e37d 100644
  GS_DECLARE NSString* const NSMetadataQueryUserHomeScope = @"NSMetadataQueryUserHomeScope";
 diff --git a/Tests/base/NSCalendar/features-10-9.m b/Tests/base/NSCalendar/features-10-9.m
 new file mode 100644
-index 000000000..13619c9da
+index 000000000..6c6cab96a
 --- /dev/null
 +++ b/Tests/base/NSCalendar/features-10-9.m
-@@ -0,0 +1,848 @@
+@@ -0,0 +1,846 @@
 +/*
 + * features-10-9.m - the 10.9 additions to NSCalendar and NSDateComponents
 + * other than the searches (which are in nextDate.m).
@@ -2518,7 +2518,7 @@ index 000000000..13619c9da
 + * Every expected value is what macOS 15 returns for the same call, with the
 + * same calendar (Gregorian, first weekday Sunday, one day in the first
 + * week) and time zone.  Sao Paulo's clocks skipped midnight on 2017-10-15
-+ * and 2018-11-04 and repeated 23:00 on 2018-02-17; Havana's repeated
++ * and repeated 23:00 on 2018-02-17; Havana's repeated
 + * midnight on 2023-11-05; Apia skipped 2011-12-30 altogether; New York
 + * skipped 02:00-03:00 on 2024-03-10 and repeated 01:00-02:00 on 2024-11-03.
 + */
@@ -2621,14 +2621,12 @@ index 000000000..13619c9da
 +static StartOfDay	starts[] = {
 +  { "UTC", 1710510330.5 /* 2024-03-15 13:45:30.5Z */,
 +    1710460800.0 /* 2024-03-15 00:00 */ },
-+  { "America/Sao_Paulo", 1541332800.0 /* 2018-11-04 12:00Z */,
-+    1541300400.0 /* 2018-11-04 01:00 -02, no midnight */ },
-+  { "America/Sao_Paulo", 1541302200.0 /* 2018-11-04 03:30Z */,
-+    1541300400.0 /* 2018-11-04 01:00 -02, no midnight */ },
-+  { "America/Sao_Paulo", 1541246400.0 /* 2018-11-03 12:00Z */,
-+    1541214000.0 /* 2018-11-03 00:00 -03 */ },
 +  { "America/Sao_Paulo", 1508068800.0 /* 2017-10-15 12:00Z */,
 +    1508036400.0 /* 2017-10-15 01:00 -02, no midnight */ },
++  { "America/Sao_Paulo", 1508038200.0 /* 2017-10-15 03:30Z */,
++    1508036400.0 /* 2017-10-15 01:00 -02, no midnight */ },
++  { "America/Sao_Paulo", 1507982400.0 /* 2017-10-14 12:00Z */,
++    1507950000.0 /* 2017-10-14 00:00 -03 */ },
 +  { "America/Sao_Paulo", 1518868800.0 /* 2018-02-17 12:00Z */,
 +    1518832800.0 /* 2018-02-17 00:00 -02 */ },
 +  { "America/Sao_Paulo", 1518921000.0 /* 2018-02-18 02:30Z */,
@@ -2836,8 +2834,8 @@ index 000000000..13619c9da
 +    start = nil;
 +    length = 0;
 +    ok = [cal rangeOfUnit: NSCalendarUnitDay startDate: &start
-+      interval: &length forDate: D(1541332800.0)];
-+    PASS(ok && is(start, 1541300400.0) && length == 82800.0,
++      interval: &length forDate: D(1508068800.0)];
++    PASS(ok && is(start, 1508036400.0) && length == 82800.0,
 +      "a day without midnight is 23 hours from its first moment");
 +    ok = [cal rangeOfUnit: NSCalendarUnitDay startDate: &start
 +      interval: &length forDate: D(1518868800.0)];
@@ -3153,11 +3151,11 @@ index 000000000..13619c9da
 +      weekday: 6 hour: 0 minute: 0 second: 0 nanosecond: 0], 1609459200.0),
 +      "-dateWithEra:yearForWeekOfYear:...: ISO week 53 of 2020");
 +    setup(@"America/Sao_Paulo", @"pt_BR");
-+    PASS(is([cal dateWithEra: 1 year: 2018 month: 11 day: 4 hour: 0
-+      minute: 0 second: 0 nanosecond: 0], 1541300400.0),
++    PASS(is([cal dateWithEra: 1 year: 2017 month: 10 day: 15 hour: 0
++      minute: 0 second: 0 nanosecond: 0], 1508036400.0),
 +      "-dateWithEra:year:...: a skipped midnight is the moment after");
-+    PASS(is([cal dateWithEra: 1 year: 2018 month: 11 day: 4 hour: 0
-+      minute: 30 second: 0 nanosecond: 0], 1541302200.0),
++    PASS(is([cal dateWithEra: 1 year: 2017 month: 10 day: 15 hour: 0
++      minute: 30 second: 0 nanosecond: 0], 1508038200.0),
 +      "-dateWithEra:year:...: a skipped time moves on by the gap");
 +    PASS(is([cal dateWithEra: 1 year: 2018 month: 2 day: 17 hour: 23
 +      minute: 30 second: 0 nanosecond: 0], 1518917400.0),
@@ -3361,7 +3359,7 @@ index 000000000..13619c9da
 +}
 diff --git a/Tests/base/NSCalendar/nextDate.m b/Tests/base/NSCalendar/nextDate.m
 new file mode 100644
-index 000000000..8089d42e1
+index 000000000..3e5c4fb48
 --- /dev/null
 +++ b/Tests/base/NSCalendar/nextDate.m
 @@ -0,0 +1,1123 @@
@@ -3374,7 +3372,7 @@ index 000000000..8089d42e1
 + * same calendar (Gregorian, first weekday Sunday, one day in the first
 + * week) and time zone.  New York has a daylight saving gap on 2024-03-10
 + * (02:00-03:00 missing) and a repeated hour on 2024-11-03 (01:00-02:00
-+ * twice); Sao Paulo's clocks skipped midnight on 2018-11-04 and repeated
++ * twice); Sao Paulo's clocks skipped midnight on 2017-10-15 and repeated
 + * 23:00 on 2018-02-17.
 + */
 +#import <Foundation/Foundation.h>
@@ -3811,26 +3809,26 @@ index 000000000..8089d42e1
 +    { X, X, X, X, 1, X, X, X, X, X, X, X, X, X },
 +    NSCalendarMatchNextTime|NSCalendarMatchLast,
 +    1730613600.0 /* 2024-11-03 06:00:00Z */ },
-+  { "hour 0, next, after 2018-11-03 12:00:00Z in Sao_Paulo",
-+    "America/Sao_Paulo", 1541246400.0 /* 2018-11-03 12:00:00Z */,
++  { "hour 0, next, after 2017-10-14 12:00:00Z in Sao_Paulo",
++    "America/Sao_Paulo", 1507982400.0 /* 2017-10-14 12:00:00Z */,
 +    { X, X, X, X, 0, X, X, X, X, X, X, X, X, X },
 +    NSCalendarMatchNextTime,
-+    1541300400.0 /* 2018-11-04 03:00:00Z */ },
-+  { "hour 0, strict, after 2018-11-03 12:00:00Z in Sao_Paulo",
-+    "America/Sao_Paulo", 1541246400.0 /* 2018-11-03 12:00:00Z */,
++    1508036400.0 /* 2017-10-15 03:00:00Z */ },
++  { "hour 0, strict, after 2017-10-14 12:00:00Z in Sao_Paulo",
++    "America/Sao_Paulo", 1507982400.0 /* 2017-10-14 12:00:00Z */,
 +    { X, X, X, X, 0, X, X, X, X, X, X, X, X, X },
 +    NSCalendarMatchStrictly,
-+    1541383200.0 /* 2018-11-05 02:00:00Z */ },
-+  { "day 4, next, after 2018-11-03 12:00:00Z in Sao_Paulo",
-+    "America/Sao_Paulo", 1541246400.0 /* 2018-11-03 12:00:00Z */,
-+    { X, X, X, 4, X, X, X, X, X, X, X, X, X, X },
++    1508119200.0 /* 2017-10-16 02:00:00Z */ },
++  { "day 15, next, after 2017-10-14 12:00:00Z in Sao_Paulo",
++    "America/Sao_Paulo", 1507982400.0 /* 2017-10-14 12:00:00Z */,
++    { X, X, X, 15, X, X, X, X, X, X, X, X, X, X },
 +    NSCalendarMatchNextTime,
-+    1541300400.0 /* 2018-11-04 03:00:00Z */ },
-+  { "day 4, strict, after 2018-11-03 12:00:00Z in Sao_Paulo",
-+    "America/Sao_Paulo", 1541246400.0 /* 2018-11-03 12:00:00Z */,
-+    { X, X, X, 4, X, X, X, X, X, X, X, X, X, X },
++    1508036400.0 /* 2017-10-15 03:00:00Z */ },
++  { "day 15, strict, after 2017-10-14 12:00:00Z in Sao_Paulo",
++    "America/Sao_Paulo", 1507982400.0 /* 2017-10-14 12:00:00Z */,
++    { X, X, X, 15, X, X, X, X, X, X, X, X, X, X },
 +    NSCalendarMatchStrictly,
-+    1541300400.0 /* 2018-11-04 03:00:00Z */ },
++    1508036400.0 /* 2017-10-15 03:00:00Z */ },
 +  { "day 18, next, after 2018-02-17 12:00:00Z in Sao_Paulo",
 +    "America/Sao_Paulo", 1518868800.0 /* 2018-02-17 12:00:00Z */,
 +    { X, X, X, 18, X, X, X, X, X, X, X, X, X, X },
@@ -4066,41 +4064,41 @@ index 000000000..8089d42e1
 +    { X, X, X, X, 2, 30, X, X, 1, X, X, X, X, X },
 +    NSCalendarMatchNextTime,
 +    1710054000.0 /* 2024-03-10 07:00:00Z */ },
-+  { "hour 0 minute 30, next, after 2018-11-03 12:00:00Z in Sao_Paulo",
-+    "America/Sao_Paulo", 1541246400.0 /* 2018-11-03 12:00:00Z */,
++  { "hour 0 minute 30, next, after 2017-10-14 12:00:00Z in Sao_Paulo",
++    "America/Sao_Paulo", 1507982400.0 /* 2017-10-14 12:00:00Z */,
 +    { X, X, X, X, 0, 30, X, X, X, X, X, X, X, X },
 +    NSCalendarMatchNextTime,
-+    1541300400.0 /* 2018-11-04 03:00:00Z */ },
-+  { "hour 0 minute 30, next preserving, after 2018-11-03 12:00:00Z in Sao_Paulo",
-+    "America/Sao_Paulo", 1541246400.0 /* 2018-11-03 12:00:00Z */,
++    1508036400.0 /* 2017-10-15 03:00:00Z */ },
++  { "hour 0 minute 30, next preserving, after 2017-10-14 12:00:00Z in Sao_Paulo",
++    "America/Sao_Paulo", 1507982400.0 /* 2017-10-14 12:00:00Z */,
 +    { X, X, X, X, 0, 30, X, X, X, X, X, X, X, X },
 +    NSCalendarMatchNextTimePreservingSmallerUnits,
-+    1541302200.0 /* 2018-11-04 03:30:00Z */ },
-+  { "hour 0 minute 30, previous preserving, after 2018-11-03 12:00:00Z in Sao_Paulo",
-+    "America/Sao_Paulo", 1541246400.0 /* 2018-11-03 12:00:00Z */,
++    1508038200.0 /* 2017-10-15 03:30:00Z */ },
++  { "hour 0 minute 30, previous preserving, after 2017-10-14 12:00:00Z in Sao_Paulo",
++    "America/Sao_Paulo", 1507982400.0 /* 2017-10-14 12:00:00Z */,
 +    { X, X, X, X, 0, 30, X, X, X, X, X, X, X, X },
 +    NSCalendarMatchPreviousTimePreservingSmallerUnits,
-+    1541298600.0 /* 2018-11-04 02:30:00Z */ },
-+  { "day 4 hour 0 minute 0, next, after 2018-11-03 12:00:00Z in Sao_Paulo",
-+    "America/Sao_Paulo", 1541246400.0 /* 2018-11-03 12:00:00Z */,
-+    { X, X, X, 4, 0, 0, X, X, X, X, X, X, X, X },
++    1508034600.0 /* 2017-10-15 02:30:00Z */ },
++  { "day 15 hour 0 minute 0, next, after 2017-10-14 12:00:00Z in Sao_Paulo",
++    "America/Sao_Paulo", 1507982400.0 /* 2017-10-14 12:00:00Z */,
++    { X, X, X, 15, 0, 0, X, X, X, X, X, X, X, X },
 +    NSCalendarMatchNextTime,
-+    1541300400.0 /* 2018-11-04 03:00:00Z */ },
-+  { "day 4 hour 0 minute 0, strict, after 2018-11-03 12:00:00Z in Sao_Paulo",
-+    "America/Sao_Paulo", 1541246400.0 /* 2018-11-03 12:00:00Z */,
-+    { X, X, X, 4, 0, 0, X, X, X, X, X, X, X, X },
++    1508036400.0 /* 2017-10-15 03:00:00Z */ },
++  { "day 15 hour 0 minute 0, strict, after 2017-10-14 12:00:00Z in Sao_Paulo",
++    "America/Sao_Paulo", 1507982400.0 /* 2017-10-14 12:00:00Z */,
++    { X, X, X, 15, 0, 0, X, X, X, X, X, X, X, X },
 +    NSCalendarMatchStrictly,
-+    1543888800.0 /* 2018-12-04 02:00:00Z */ },
-+  { "minute 30, next, after 2018-11-04 02:45:00Z in Sao_Paulo",
-+    "America/Sao_Paulo", 1541299500.0 /* 2018-11-04 02:45:00Z */,
++    1510711200.0 /* 2017-11-15 02:00:00Z */ },
++  { "minute 30, next, after 2017-10-15 02:45:00Z in Sao_Paulo",
++    "America/Sao_Paulo", 1508035500.0 /* 2017-10-15 02:45:00Z */,
 +    { X, X, X, X, X, 30, X, X, X, X, X, X, X, X },
 +    NSCalendarMatchNextTime,
-+    1541302200.0 /* 2018-11-04 03:30:00Z */ },
-+  { "hour 0, next backwards, after 2018-11-04 12:00:00Z in Sao_Paulo",
-+    "America/Sao_Paulo", 1541332800.0 /* 2018-11-04 12:00:00Z */,
++    1508038200.0 /* 2017-10-15 03:30:00Z */ },
++  { "hour 0, next backwards, after 2017-10-15 12:00:00Z in Sao_Paulo",
++    "America/Sao_Paulo", 1508068800.0 /* 2017-10-15 12:00:00Z */,
 +    { X, X, X, X, 0, X, X, X, X, X, X, X, X, X },
 +    NSCalendarMatchNextTime|NSCalendarSearchBackwards,
-+    1541300400.0 /* 2018-11-04 03:00:00Z */ },
++    1508036400.0 /* 2017-10-15 03:00:00Z */ },
 +  { "day 15 minute 30, next, after 2024-03-15 14:45:30Z in New_York",
 +    "America/New_York", 1710513930.0 /* 2024-03-15 14:45:30Z */,
 +    { X, X, X, 15, X, 30, X, X, X, X, X, X, X, X },
@@ -4440,11 +4438,11 @@ index 000000000..8089d42e1
 +    }
 +    setup(@"America/Sao_Paulo");
 +    PASS(is([cal dateBySettingHour: 0 minute: 0 second: 0
-+      ofDate: D(1541343600.0) options: 0], 1541300400.0),
++      ofDate: D(1508079600.0) options: 0], 1508036400.0),
 +      "-dateBySettingHour:minute:second:ofDate:options: midnight on a day"
 +      " without one is its first moment");
 +    PASS(is([cal dateBySettingUnit: NSCalendarUnitHour value: 0
-+      ofDate: D(1541332800.0) options: 0], 1541383200.0),
++      ofDate: D(1508068800.0) options: 0], 1508119200.0),
 +      "-dateBySettingUnit:value:ofDate:options: hour 0 after a day without"
 +      " midnight is the next midnight");
 +
