@@ -12,7 +12,7 @@ works.
 
 ## Carried
 
-111 fixes.  "Used by" names who needs it; "(none: …)" means no other
+112 fixes.  "Used by" names who needs it; "(none: …)" means no other
 repository holds a copy of the patch, only this one.
 
 | Fix | Project | Test | Pull request | Used by |
@@ -21,7 +21,7 @@ repository holds a copy of the patch, only this one.
 | `block-imp-stride` | libobjc2 | test | not sent (libobjc2 takes no code written with LLMs) | (none: FreeCoreData's relationship setters use it from here) |
 | `arc4random-glibc` | libs-base | test | [#974](https://github.com/gnustep/libs-base/pull/974) closed unmerged: not for upstream; our use of it needs another approach | (none: every app built on the stack uses it from here, on glibc before 2.36 and on Windows; HomeRow's and UDCalc's shims are gone) |
 | `framework-dll-install-build-dir` | tools-make | none (NOTES.md has the reproduction) | not sent yet | (none: UDCodeKit's Windows install uses it from here) |
-| `formatter-keyed-attributes` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
+| `formatter-keyed-attributes` | libs-base | test | [#983](https://github.com/gnustep/libs-base/pull/983) | (none: ORMKit's apps use it from here) |
 | `keyed-archive-value-classes` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`) | (none: ORMKit's apps use it from here) |
 | `nsdateformatter-settings` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`); held: rfm's check in Tests/base/NSDateFormatter/general.m (#593) has a default formatter parse "24:00:00", which macOS's strict default refuses; to be asked first. Also open: on Windows (ICU 78.3) a lenient "MM" parse of "13" gives 2001-01-01 00:00:02, with or without it; ICU alone gives 00:00:00 | (none: ORMKit's apps use it from here) |
 | `nsnumberformatter-settings` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`) | (none: ORMKit's apps use it from here) |
@@ -52,6 +52,7 @@ repository holds a copy of the patch, only this one.
 | `tableview-bound-value-transform` | libs-gui | test | [#981](https://github.com/gnustep/libs-gui/pull/981) | (none: WorkflowKit uses it from here) |
 | `tableview-prototype-identifier` | libs-gui | test | [#1005](https://github.com/gnustep/libs-gui/pull/1005) | (none: UDCalc will use it from here) |
 | `pbxcoder-read-only` | libs-xcode | test | [#29](https://github.com/gnustep/libs-xcode/pull/29) | (none: UDCode will use it from here) |
+| `xcscheme` | libs-xcode | test | not sent yet | (none: UDCode's schemes use it from here) |
 | `main-thread-gnu-source` | tools-xctest (danjboyd's fork) | build | [#84](https://github.com/danjboyd/tools-xctest/pull/84) | (none: the stack's xctest) |
 | `xctest-libraries-in-order` | tools-xctest (danjboyd's fork) | build | [#85](https://github.com/danjboyd/tools-xctest/pull/85) | (none: the stack's xctest) |
 | `host-debuggable` | tools-xctest (danjboyd's fork) | test | [#86](https://github.com/danjboyd/tools-xctest/pull/86) | (none: UDCode will use it from here) |
