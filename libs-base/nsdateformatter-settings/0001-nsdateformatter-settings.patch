@@ -1,4 +1,4 @@
-From a7cf9ef7a79bf4f5dc1cb21eef6720578cbba9d9 Mon Sep 17 00:00:00 2001
+From 9a9ed2dfc6e0ba00dc7a0e7f65cb589fa0faacad Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Mon, 19 Oct 2026 17:14:08 +0000
 Subject: [PATCH] NSDateFormatter: implement the settings macOS keeps
@@ -72,11 +72,11 @@ differently in each ICU ("0" as "dd", "1900-01-01" as "yyyyMMdd").
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
  Headers/Foundation/NSDateFormatter.h       |   5 +
- Source/NSDateFormatter.m                   | 595 +++++++++++++++++++--
+ Source/NSDateFormatter.m                   | 596 +++++++++++++++++++--
  Source/NSHTTPCookie.m                      |   1 +
  Tests/base/NSDateFormatter/settings.m      | 227 ++++++++
  Tests/base/NSDateFormatter/strictParsing.m | 393 ++++++++++++++
- 5 files changed, 1169 insertions(+), 52 deletions(-)
+ 5 files changed, 1169 insertions(+), 53 deletions(-)
  create mode 100644 Tests/base/NSDateFormatter/settings.m
  create mode 100644 Tests/base/NSDateFormatter/strictParsing.m
 
@@ -97,7 +97,7 @@ index d2187ab0f..140278236 100644
  
  #endif
 diff --git a/Source/NSDateFormatter.m b/Source/NSDateFormatter.m
-index 522bc1d06..0d973af33 100644
+index 629bcead3..0d973af33 100644
 --- a/Source/NSDateFormatter.m
 +++ b/Source/NSDateFormatter.m
 @@ -32,6 +32,13 @@
@@ -724,7 +724,7 @@ index 522bc1d06..0d973af33 100644
  }
  
  - (NSLocale*) locale
-@@ -627,26 +1029,14 @@ - (void) setTimeZone: (NSTimeZone*)tz
+@@ -627,27 +1029,14 @@ - (void) setTimeZone: (NSTimeZone*)tz
  
  - (NSDate*) twoDigitStartDate
  {
@@ -740,21 +740,22 @@ index 522bc1d06..0d973af33 100644
  
  - (void) setTwoDigitStartDate: (NSDate*)date
  {
-   GSPrivateFormatterRecord(&internal->_settings, @"twoDigitStartDate", date);
 -#if GS_USE_ICU == 1
 -  UErrorCode err = U_ZERO_ERROR;
--  udat_set2DigitYearStart (internal->_formatter,
--                           ([date timeIntervalSince1970] * 1000.0),
--                           &err);
+-
+   GSPrivateFormatterRecord(&internal->_settings, @"twoDigitStartDate", date);
+-  udat_set2DigitYearStart(internal->_formatter,
+-    ([date timeIntervalSince1970] * 1000.0),
+-    &err);
 -#else
--  return;
+-  GSPrivateFormatterRecord(&internal->_settings, @"twoDigitStartDate", date);
 -#endif
 +  ASSIGNCOPY(internal->_twoDigitStart, date);
 +  [self _resetUDateFormat];
  }
  
  
-@@ -664,7 +1054,16 @@ - (NSString*) AMSymbol
+@@ -665,7 +1054,16 @@ - (NSString*) AMSymbol
  - (void) setAMSymbol: (NSString*) string
  {
    GSPrivateFormatterRecord(&internal->_settings, @"AMSymbol", string);
@@ -772,7 +773,7 @@ index 522bc1d06..0d973af33 100644
  }
  
  - (NSString*) PMSymbol
-@@ -681,7 +1080,16 @@ - (NSString*) PMSymbol
+@@ -682,7 +1080,16 @@ - (NSString*) PMSymbol
  - (void) setPMSymbol: (NSString*)string
  {
    GSPrivateFormatterRecord(&internal->_settings, @"PMSymbol", string);
@@ -790,7 +791,7 @@ index 522bc1d06..0d973af33 100644
  }
  
  - (NSArray*) weekdaySymbols
-@@ -782,13 +1190,29 @@ - (void) setEraSymbols: (NSArray*)array
+@@ -783,13 +1190,29 @@ - (void) setEraSymbols: (NSArray*)array
  
  - (NSDate*) gregorianStartDate
  {
@@ -822,7 +823,7 @@ index 522bc1d06..0d973af33 100644
  }
  
  - (NSArray*) longEraSymbols
-@@ -1013,7 +1437,7 @@ - (void) setStandaloneWeekdaySymbols: (NSArray*)array
+@@ -1014,7 +1437,7 @@ - (void) setStandaloneWeekdaySymbols: (NSArray*)array
  - (NSArray*) veryShortWeekdaySymbols
  {
  #if GS_USE_ICU == 1
@@ -831,7 +832,7 @@ index 522bc1d06..0d973af33 100644
  #else
    return nil;
  #endif
-@@ -1024,7 +1448,7 @@ - (void) setVeryShortWeekdaySymbols: (NSArray*)array
+@@ -1025,7 +1448,7 @@ - (void) setVeryShortWeekdaySymbols: (NSArray*)array
    GSPrivateFormatterRecord(&internal->_settings, @"veryShortWeekdaySymbols",
      array);
  #if GS_USE_ICU == 1
@@ -840,7 +841,7 @@ index 522bc1d06..0d973af33 100644
  #else
    return;
  #endif
-@@ -1110,6 +1534,18 @@ - (void) setDoesRelativeDateFormatting: (BOOL)flag
+@@ -1111,6 +1534,18 @@ - (void) setDoesRelativeDateFormatting: (BOOL)flag
    GSPrivateFormatterRecord(&internal->_settings, @"doesRelativeDateFormatting",
      [NSNumber numberWithBool: flag]);
    internal->_relative = (flag ? YES : NO);
@@ -859,7 +860,7 @@ index 522bc1d06..0d973af33 100644
  }
  @end
  
-@@ -1169,6 +1605,40 @@ - (void) _resetUDateFormat
+@@ -1170,6 +1605,40 @@ - (void) _resetUDateFormat
    if (pat)
      free(pat);
    free(tzID);
@@ -900,7 +901,7 @@ index 522bc1d06..0d973af33 100644
  #else
    return;
  #endif
-@@ -1181,6 +1651,7 @@ - (void) _resetUDateFormat
+@@ -1182,6 +1651,7 @@ - (void) _resetUDateFormat
    switch (symbol)
      {
        case UDAT_SHORT_WEEKDAYS:
@@ -908,7 +909,7 @@ index 522bc1d06..0d973af33 100644
        case UDAT_STANDALONE_NARROW_WEEKDAYS:
        case UDAT_STANDALONE_SHORT_WEEKDAYS:
        case UDAT_STANDALONE_WEEKDAYS:
-@@ -1199,11 +1670,31 @@ - (void) _resetUDateFormat
+@@ -1200,11 +1670,31 @@ - (void) _resetUDateFormat
  
  - (void) _setSymbols: (NSArray*)array : (NSInteger)symbol
  {
@@ -940,7 +941,7 @@ index 522bc1d06..0d973af33 100644
    if ([array count] == count - idx)
      {
        while (idx < count)
-@@ -1211,7 +1702,7 @@ - (void) _setSymbols: (NSArray*)array : (NSInteger)symbol
+@@ -1212,7 +1702,7 @@ - (void) _setSymbols: (NSArray*)array : (NSInteger)symbol
            int           length;
            UChar         *value;
            UErrorCode    err = U_ZERO_ERROR;
