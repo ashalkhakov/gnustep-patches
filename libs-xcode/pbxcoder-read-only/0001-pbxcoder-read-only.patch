@@ -1,4 +1,4 @@
-From ec8c7f82a78b02a80e1e151da118ef8a9927f6d3 Mon Sep 17 00:00:00 2001
+From d0f1f51b7c53ef45f123f5740a14bd4532f69dfb Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Wed, 16 Dec 2026 10:20:59 +0500
 Subject: [PATCH] PBXCoder can read a project without changing the process
@@ -25,7 +25,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  3 files changed, 68 insertions(+), 3 deletions(-)
 
 diff --git a/Tests/main.m b/Tests/main.m
-index 494d1e7..c8aedd6 100644
+index 642ec53..7343113 100644
 --- a/Tests/main.m
 +++ b/Tests/main.m
 @@ -8,6 +8,7 @@
@@ -36,7 +36,7 @@ index 494d1e7..c8aedd6 100644
  #import <XCode/PBXProject+Testing.h>
  #import <XCode/PBXFileReference.h>
  
-@@ -542,6 +543,39 @@ - (NSDictionary *) parseArguments
+@@ -543,6 +544,39 @@ - (NSDictionary *) parseArguments
      }
  }
  
@@ -76,8 +76,8 @@ index 494d1e7..c8aedd6 100644
  @interface FlagsReference : PBXFileReference
  @end
  @implementation FlagsReference
-@@ -743,6 +777,7 @@ - (BOOL) build
- 
+@@ -777,6 +811,7 @@ - (NSArray *) arrangedTargets;
+   testDependencyOrder ();
    testBuildtoolArgumentParsing ();
    testProjectUnarchive ();
 +  testProjectReadingLeavesProcessAlone ();
@@ -123,10 +123,10 @@ index 9cb01d1..2034a76 100644
   * Unarchives the project.
   */
 diff --git a/XCode/PBXCoder.m b/XCode/PBXCoder.m
-index 1b211d8..a2ee39d 100644
+index 933bff5..c6d2e5c 100644
 --- a/XCode/PBXCoder.m
 +++ b/XCode/PBXCoder.m
-@@ -54,7 +54,7 @@ + (id) unarchiveWithProjectFile: (NSString *)name
+@@ -57,7 +57,7 @@ + (id) unarchiveWithProjectFile: (NSString *)name
    return AUTORELEASE ([[self alloc] initWithProjectFile: name]);
  }
  
@@ -135,7 +135,7 @@ index 1b211d8..a2ee39d 100644
  {
    if ((self = [super init]) != nil)
      {
-@@ -68,6 +68,20 @@ - (id) initWithContentsOfFile: (NSString *)name
+@@ -71,6 +71,20 @@ - (id) initWithContentsOfFile: (NSString *)name
        ASSIGN (_objects, [_dictionary objectForKey: @"objects"]);
  
        _parents = [[NSMutableDictionary alloc] initWithCapacity: 10];

@@ -1,4 +1,4 @@
-From a0c13688e094ce3ef71e9e1fbb384742242c3708 Mon Sep 17 00:00:00 2001
+From 7c6640efbb21f107554bd436c0055a266824d673 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Fri, 18 Dec 2026 15:45:35 +0500
 Subject: [PATCH] XCScheme reads a scheme: what it builds, runs and tests
@@ -141,7 +141,7 @@ index 0000000..bca575a
 +   </ArchiveAction>
 +</Scheme>
 diff --git a/Tests/main.m b/Tests/main.m
-index c8aedd6..659b8bd 100644
+index 7343113..2fa5ea4 100644
 --- a/Tests/main.m
 +++ b/Tests/main.m
 @@ -11,6 +11,7 @@
@@ -152,7 +152,7 @@ index c8aedd6..659b8bd 100644
  
  #import "ToolDelegate.h"
  #import "ArgPair.h"
-@@ -695,7 +696,8 @@ - (BOOL) build
+@@ -696,7 +697,8 @@ - (BOOL) build
            isEqual: [NSArray arrayWithObjects: @"Debug", @"Release", nil]],
        @"the project lists its configurations in order");
    testAssert (
@@ -162,8 +162,8 @@ index c8aedd6..659b8bd 100644
        @"the project lists its shared schemes");
  
    en = [[project targets] objectEnumerator];
-@@ -764,6 +766,149 @@ - (BOOL) build
-   [manager changeCurrentDirectoryPath: originalDirectory];
+@@ -797,6 +799,149 @@ - (NSArray *) arrangedTargets;
+   [library setDependencies: nil];
  }
  
 +static XCScheme *
@@ -312,7 +312,7 @@ index c8aedd6..659b8bd 100644
  int
  main (int argc, const char **argv, char **env)
  {
-@@ -789,6 +934,7 @@ - (BOOL) build
+@@ -823,6 +968,7 @@ - (NSArray *) arrangedTargets;
    testLanguageFlags ();
    testSystemLinkLibraries ();
    testProjectListingAndBuildSettings ();
