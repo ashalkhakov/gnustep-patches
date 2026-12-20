@@ -12,7 +12,7 @@ works.
 
 ## Carried
 
-111 fixes.  "Used by" names who needs it; "(none: …)" means no other
+110 fixes.  "Used by" names who needs it; "(none: …)" means no other
 repository holds a copy of the patch, only this one.
 
 | Fix | Project | Test | Pull request | Used by |
@@ -21,11 +21,10 @@ repository holds a copy of the patch, only this one.
 | `block-imp-stride` | libobjc2 | test | not sent (libobjc2 takes no code written with LLMs) | (none: FreeCoreData's relationship setters use it from here) |
 | `arc4random-glibc` | libs-base | test | [#974](https://github.com/gnustep/libs-base/pull/974) closed unmerged: not for upstream; our use of it needs another approach | (none: every app built on the stack uses it from here, on glibc before 2.36 and on Windows; HomeRow's and UDCalc's shims are gone) |
 | `framework-dll-install-build-dir` | tools-make | none (NOTES.md has the reproduction) | not sent yet | (none: UDCodeKit's Windows install uses it from here) |
-| `formatter-keyed-attributes` | libs-base | test | [#983](https://github.com/gnustep/libs-base/pull/983) | (none: ORMKit's apps use it from here) |
-| `keyed-archive-value-classes` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`) | (none: ORMKit's apps use it from here) |
-| `nsdateformatter-settings` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`); held: rfm's check in Tests/base/NSDateFormatter/general.m (#593) has a default formatter parse "24:00:00", which macOS's strict default refuses; to be asked first. Also open: on Windows (ICU 78.3) a lenient "MM" parse of "13" gives 2001-01-01 00:00:02, with or without it; ICU alone gives 00:00:00 | (none: ORMKit's apps use it from here) |
-| `nsnumberformatter-settings` | libs-base | test | not sent yet (needs `formatter-keyed-attributes`) | (none: ORMKit's apps use it from here) |
-| `nscalendar-modern-api` | libs-base | test | [#984](https://github.com/gnustep/libs-base/pull/984) | (none: LogBook uses it from here) |
+| `keyed-archive-value-classes` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
+| `nsdateformatter-settings` | libs-base | test | not sent yet; held: rfm's check in Tests/base/NSDateFormatter/general.m (#593) has a default formatter parse "24:00:00", which macOS's strict default refuses; to be asked first. Also open: on Windows (ICU 78.3) a lenient "MM" parse of "13" gives 2001-01-01 00:00:02, with or without it; ICU alone gives 00:00:00 | (none: ORMKit's apps use it from here) |
+| `nsnumberformatter-settings` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
+| `nscalendar-modern-api` | libs-base | test | split at rfm's request, each building on the one before: [#984](https://github.com/gnustep/libs-base/pull/984) merged as 86e89255b (2026-12-20), then [#985](https://github.com/gnustep/libs-base/pull/985), [#986](https://github.com/gnustep/libs-base/pull/986), [#987](https://github.com/gnustep/libs-base/pull/987), [#988](https://github.com/gnustep/libs-base/pull/988); the 10.9 methods and the 10.9 searches not sent yet | (none: LogBook uses it from here) |
 | `popover-placement` | libs-gui | test | not sent yet | (none: UDCodeKit places its own child windows meanwhile) |
 | `arraycontroller-arrange-eagerly` | libs-gui | test | not sent yet | (none: Logbook's LBEntityController will drop its workaround) |
 | `tableview-prototype-copy` | libs-gui | test | not sent yet | (none: UDCodeKit's issues navigator is cell-based meanwhile) |
@@ -192,29 +191,29 @@ repository holds a copy of the patch, only this one.
 
 | Fix | Project | Pull request | Outcome |
 | --- | --- | --- | --- |
-| `stack-block-retain` | libobjc2 | [#427](https://github.com/gnustep/libobjc2/pull/427) | closed (no LLM-written code); fixed upstream independently, fd475057c |
 | `addnamespace-duplicate-prefix-leak` | libs-base | [#838](https://github.com/gnustep/libs-base/pull/838) | merged as 85d1ada78 (2026-10-10) |
-| `kvo-nested-value-kept` | libs-base | [#982](https://github.com/gnustep/libs-base/pull/982) | merged as 39e8d8584 (2026-12-18) |
-| `nsbundle-windows-exe` | libs-base | [#964](https://github.com/gnustep/libs-base/pull/964) | merged as 4b3bda71d (2026-12-15) |
 | `bplist-collections-by-identity` | libs-base | [#948](https://github.com/gnustep/libs-base/pull/948) | merged as d9af1bf45 (2026-12-14) |
 | `bundle-load-and-return-error` | libs-base | [#811](https://github.com/gnustep/libs-base/pull/811) | merged as 4458f4925 (2026-10-09) |
 | `calendardate-distant-years` | libs-base | [#980](https://github.com/gnustep/libs-base/pull/980) | merged as 2b28b693e (2026-12-18) |
 | `collection-copy-is-shallow` | libs-base | [#975](https://github.com/gnustep/libs-base/pull/975) | merged as 4ab35196a (2026-12-17) |
 | `compound-predicate-empty-format` | libs-base | [#928](https://github.com/gnustep/libs-base/pull/928) | merged as 0b7bde689 (2026-12-11) |
-| `copied-attribute-doc-leak` | libs-base | [#973](https://github.com/gnustep/libs-base/pull/973) | merged as 52d5de005 (2026-12-17) |
 | `constant-expression-copy` | libs-base | [#812](https://github.com/gnustep/libs-base/pull/812) | merged as a4453aaf9 (2026-10-09) |
+| `copied-attribute-doc-leak` | libs-base | [#973](https://github.com/gnustep/libs-base/pull/973) | merged as 52d5de005 (2026-12-17) |
 | `dateformatter-cell-behavior` | libs-base | [#813](https://github.com/gnustep/libs-base/pull/813) | merged as b7e4f0cc0 (2026-10-09) |
 | `decimal-plain-notation` | libs-base | [#814](https://github.com/gnustep/libs-base/pull/814) | merged as 810b3e9e0 (2026-10-09) |
 | `expression-binary-coding` | libs-base | [#815](https://github.com/gnustep/libs-base/pull/815) | merged as e18f0be0b (2026-10-10) |
 | `expression-function-names` | libs-base | [#816](https://github.com/gnustep/libs-base/pull/816) | merged as da7c651be (2026-10-09) |
 | `expression-self-type` | libs-base | [#810](https://github.com/gnustep/libs-base/pull/810) | merged as c788b6037 (2026-10-09) |
+| `formatter-keyed-attributes` | libs-base | [#983](https://github.com/gnustep/libs-base/pull/983) | merged as 36943caf0 (2026-12-19) |
 | `keyedarchiver-secure-coding` | libs-base | [#817](https://github.com/gnustep/libs-base/pull/817) | merged as d357cab9b (2026-10-09) |
 | `keyedunarchiver-non-archive` | libs-base | [#818](https://github.com/gnustep/libs-base/pull/818) | merged as b7795023c (2026-10-09) |
+| `kvo-nested-value-kept` | libs-base | [#982](https://github.com/gnustep/libs-base/pull/982) | merged as 39e8d8584 (2026-12-18) |
 | `locale-currency-name` | libs-base | [#936](https://github.com/gnustep/libs-base/pull/936) | merged as c70625fff (2026-12-12) |
 | `methodsignature-thread-race` | libs-base | [#977](https://github.com/gnustep/libs-base/pull/977) | merged as ecd5e54fb (2026-12-17) |
 | `nonretained-value-identity` | libs-base | [#923](https://github.com/gnustep/libs-base/pull/923) | merged as f0bfe58a8 (2026-12-09) |
 | `notificationqueue-unregister` | libs-base | not sent | fixed upstream independently, 649b3efbd ([#933](https://github.com/gnustep/libs-base/pull/933)) |
 | `nsbundle-library-major-version` | libs-base | [#945](https://github.com/gnustep/libs-base/pull/945) | closed; rfm rewrote it with our test, d820bd397 (2026-12-14) |
+| `nsbundle-windows-exe` | libs-base | [#964](https://github.com/gnustep/libs-base/pull/964) | merged as 4b3bda71d (2026-12-15) |
 | `nsdate-equal-hash` | libs-base | [#978](https://github.com/gnustep/libs-base/pull/978) | merged as 0c90017db (2026-12-17) |
 | `nsdate-small-date-tag` | libs-base | [#937](https://github.com/gnustep/libs-base/pull/937) | closed; rfm made the same change, d680f0b73 (2026-12-12) |
 | `nsdate-tagged-roundtrip` | libs-base | [#981](https://github.com/gnustep/libs-base/pull/981) | merged as af9615d71 (2026-12-18) |
@@ -266,6 +265,7 @@ repository holds a copy of the patch, only this one.
 | `xml-set-namespaces-in-use` | libs-base | [#963](https://github.com/gnustep/libs-base/pull/963) | merged as 0ba358752 (2026-12-15) |
 | `xml-sibling-namespaces` | libs-base | [#927](https://github.com/gnustep/libs-base/pull/927) | merged as 7ff1eebf9 (2026-12-11) |
 | `xmlns-attribute` | libs-base | [#835](https://github.com/gnustep/libs-base/pull/835) | merged as 0d5151b0a (2026-10-10) |
+| `stack-block-retain` | libobjc2 | [#427](https://github.com/gnustep/libobjc2/pull/427) | closed (no LLM-written code); fixed upstream independently, fd475057c |
 | `action-sender-lifetime` | libs-gui | [#976](https://github.com/gnustep/libs-gui/pull/976) | withdrawn (2026-10-10): XFormsKit keeps retired controls alive until the event ends |
 | `font-substitution-by-name` | libs-gui | [#1003](https://github.com/gnustep/libs-gui/pull/1003) | merged as e184de392 (2026-10-12) |
 | `graphicscontext-backend-recursion` | libs-gui | [#978](https://github.com/gnustep/libs-gui/pull/978) | merged as 0a4322d38 (2026-10-18) |
