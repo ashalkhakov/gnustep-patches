@@ -1,4 +1,4 @@
-From bcc1fa66ff44525967e0383debc581cef44d6cb5 Mon Sep 17 00:00:00 2001
+From 564261a608f2e679be38d397d541792782dcf849 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Tue, 20 Oct 2026 12:15:15 +0500
 Subject: [PATCH] NSCalendar: implement the 10.9 API
@@ -98,21 +98,18 @@ NSCalendarUnitDayOfYear.
 Patch done with help of AI.
 ---
  Headers/Foundation/NSCalendar.h        |  183 ++-
- Source/NSCalendar.m                    | 1889 ++++++++++++++++++++----
- Source/externs.m                       |   10 +-
+ Source/NSCalendar.m                    | 1644 ++++++++++++++++++++----
  Tests/base/NSCalendar/components.m     |  207 +++
- Tests/base/NSCalendar/dateComponents.m |  154 ++
+ Tests/base/NSCalendar/dateComponents.m |  154 +++
  Tests/base/NSCalendar/dayLength.m      |   83 ++
- Tests/base/NSCalendar/features-10-9.m  |  555 +++++++
- Tests/base/NSCalendar/identifiers.m    |  104 ++
- Tests/base/NSCalendar/nextDate.m       | 1123 ++++++++++++++
+ Tests/base/NSCalendar/features-10-9.m  |  555 ++++++++
+ Tests/base/NSCalendar/nextDate.m       | 1123 ++++++++++++++++
  Tests/base/NSCalendar/ordinality.m     |  101 ++
- 10 files changed, 4074 insertions(+), 335 deletions(-)
+ 8 files changed, 3829 insertions(+), 221 deletions(-)
  create mode 100644 Tests/base/NSCalendar/components.m
  create mode 100644 Tests/base/NSCalendar/dateComponents.m
  create mode 100644 Tests/base/NSCalendar/dayLength.m
  create mode 100644 Tests/base/NSCalendar/features-10-9.m
- create mode 100644 Tests/base/NSCalendar/identifiers.m
  create mode 100644 Tests/base/NSCalendar/nextDate.m
  create mode 100644 Tests/base/NSCalendar/ordinality.m
 
@@ -360,7 +357,7 @@ index 07951fa46..614e25fbf 100644
  
  @end
 diff --git a/Source/NSCalendar.m b/Source/NSCalendar.m
-index 6c3d6bea4..db74a9c0d 100644
+index 87a3137f4..db74a9c0d 100644
 --- a/Source/NSCalendar.m
 +++ b/Source/NSCalendar.m
 @@ -22,6 +22,7 @@
@@ -371,21 +368,7 @@ index 6c3d6bea4..db74a9c0d 100644
  #import "Foundation/NSCalendar.h"
  #import "Foundation/NSCoder.h"
  #import "Foundation/NSDate.h"
-@@ -30,6 +31,7 @@
- #import "Foundation/NSLocale.h"
- #import "Foundation/NSLock.h"
- #import "Foundation/NSNotification.h"
-+#import "Foundation/NSSet.h"
- #import "Foundation/NSString.h"
- #import "Foundation/NSTimeZone.h"
- #import "Foundation/NSUserDefaults.h"
-@@ -150,11 +152,643 @@ - (void) _setLocaleIdentifier: (NSString*)identifier;
- 
- static NSCalendar *autoupdatingCalendar = nil;
- static NSRecursiveLock *classLock = nil;
-+static NSSet *knownIdentifiers = nil;
- 
- #define TZ_NAME_LENGTH 1024
+@@ -157,6 +158,637 @@ - (void) _setLocaleIdentifier: (NSString*)identifier;
  #define SECOND_TO_MILLI 1000.0
  #define MILLI_TO_NANO 1000000
  
@@ -1023,7 +1006,7 @@ index 6c3d6bea4..db74a9c0d 100644
  @implementation NSCalendar (PrivateMethods)
  
  #if GS_USE_ICU == 1
-@@ -166,6 +800,7 @@ - (void*) _openCalendarFor: (NSTimeZone*)timeZone
+@@ -168,6 +800,7 @@ - (void*) _openCalendarFor: (NSTimeZone*)timeZone
    const char *cLocaleId;
    UErrorCode err = U_ZERO_ERROR;
    UCalendarType type;
@@ -1031,7 +1014,7 @@ index 6c3d6bea4..db74a9c0d 100644
  
    cLocaleId = [my->localeID UTF8String];
    tzName = [timeZone name];
-@@ -195,7 +830,23 @@ - (void*) _openCalendarFor: (NSTimeZone*)timeZone
+@@ -197,7 +830,23 @@ - (void*) _openCalendarFor: (NSTimeZone*)timeZone
        // as the calendar is already encoded in the locale id by _localeIDWithLocale:.
      }
  
@@ -1056,54 +1039,14 @@ index 6c3d6bea4..db74a9c0d 100644
  }
  #endif
  
-@@ -316,6 +967,21 @@ + (void) initialize
- {
-   if (self == [NSCalendar class])
-     {
-+#if GS_USE_ICU == 1
-+      UErrorCode	err = U_ZERO_ERROR;
-+      UEnumeration	*types;
-+      NSMutableSet	*known = [NSMutableSet set];
-+      const char	*type;
-+
-+      types = ucal_getKeywordValuesForLocale("calendar", "", 0, &err);
-+      while (U_SUCCESS(err)
-+        && (type = uenum_next(types, NULL, &err)) != NULL)
-+        {
-+          [known addObject: [NSString stringWithUTF8String: type]];
-+        }
-+      uenum_close(types);
-+      knownIdentifiers = [known copy];
-+#endif
-       classLock = [NSRecursiveLock new];
-     }
- }
-@@ -363,6 +1029,12 @@ - (id) init
- - (id) initWithCalendarIdentifier: (NSString*)identifier
- {
-   NSAssert(0 == _NSCalendarInternal, NSInvalidArgumentException);
-+  if (identifier != nil && knownIdentifiers != nil
-+    && [knownIdentifiers containsObject: identifier] == NO)
-+    {
-+      DESTROY(self);
-+      return nil;
-+    }
-   _NSCalendarInternal = NSZoneCalloc([self zone], sizeof(Calendar), 1);
- 
-   my->firstWeekday = NSNotFound;
-@@ -458,103 +1130,33 @@ - (NSDateComponents*) components: (NSUInteger) unitFlags
+@@ -481,77 +1130,7 @@ - (NSDateComponents*) components: (NSUInteger) unitFlags
                           fromDate: (NSDate*) date
  {
  #if GS_USE_ICU == 1
 -  NSDateComponents *comps;
 -  UErrorCode err = U_ZERO_ERROR;
 -  UDate udate;
-+  return _components(my->cal, unitFlags, date, self, my->tz);
-+#else
-+  return nil;
-+#endif
-+}
- 
+-
 -  udate = (UDate)floor([date timeIntervalSince1970] * SECOND_TO_MILLI);
 -  ucal_setMillis(my->cal, udate, &err);
 -  if (U_FAILURE(err))
@@ -1171,57 +1114,11 @@ index 6c3d6bea4..db74a9c0d 100644
 -    }
 -
 -  return AUTORELEASE(comps);
--#else
--  return nil;
--#endif
--}
--
--/*
-- * Convenience macro for field extraction.
-- * TODO: We need to implement NSWrapCalendarComponents,
-- * but it is unclear how that actually works.
-- */
--#define COMPONENT_DIFF( \
--  cal, units, components, toDate, nsunit, setSel, uunit, err) \
--do \
--  { \
--    if (nsunit == (units & nsunit)) \
--      { \
--        int32_t uunit ## Diff \
--          = ucal_getFieldDifference(cal, toDate, uunit, &err); \
--        if (U_FAILURE(err)) \
--          { \
--            RELEASE(components); \
--            return nil; \
--          } \
--        [components setSel uunit ## Diff]; \
--      } \
--  } while (0)
-+/*
-+ * Convenience macro for field extraction.
-+ * TODO: We need to implement NSWrapCalendarComponents,
-+ * but it is unclear how that actually works.
-+ */
-+#define COMPONENT_DIFF( \
-+  cal, units, components, toDate, nsunit, setSel, uunit, err) \
-+do \
-+  { \
-+    if (nsunit == (units & nsunit)) \
-+      { \
-+        int32_t uunit ## Diff \
-+          = ucal_getFieldDifference(cal, toDate, uunit, &err); \
-+        if (U_FAILURE(err)) \
-+          { \
-+            RELEASE(components); \
-+            return nil; \
-+          } \
-+        [components setSel uunit ## Diff]; \
-+      } \
-+  } while (0)
- 
- 
- - (NSDateComponents*) components: (NSUInteger) unitFlags
-@@ -582,8 +1184,21 @@ - (NSDateComponents*) components: (NSUInteger) unitFlags
++  return _components(my->cal, unitFlags, date, self, my->tz);
+ #else
+   return nil;
+ #endif
+@@ -605,8 +1184,21 @@ - (NSDateComponents*) components: (NSUInteger) unitFlags
     * the calendar as appropriate, we need to process the units from
     * the largest to the smallest.
     */
@@ -1245,7 +1142,7 @@ index 6c3d6bea4..db74a9c0d 100644
    COMPONENT_DIFF(my->cal, unitFlags, comps, udateTo,
      NSCalendarUnitYear, setYear:, UCAL_YEAR, err);
    COMPONENT_DIFF(my->cal, unitFlags, comps, udateTo,
-@@ -615,15 +1230,16 @@ - (NSDateComponents*) components: (NSUInteger) unitFlags
+@@ -638,15 +1230,16 @@ - (NSDateComponents*) components: (NSUInteger) unitFlags
      NSCalendarUnitSecond, setSecond:, UCAL_SECOND, err);
    if (unitFlags & NSCalendarUnitNanosecond)
      {
@@ -1270,7 +1167,7 @@ index 6c3d6bea4..db74a9c0d 100644
      }
  
    return AUTORELEASE(comps);
-@@ -702,16 +1318,16 @@ - (NSDate*) dateByAddingComponents: (NSDateComponents*) comps
+@@ -725,16 +1318,16 @@ - (NSDate*) dateByAddingComponents: (NSDateComponents*) comps
      {
        _ADD_COMPONENT(UCAL_YEAR_WOY, (int32_t)amount);
      }
@@ -1291,7 +1188,7 @@ index 6c3d6bea4..db74a9c0d 100644
  
    return [NSDate dateWithTimeIntervalSince1970: (udate / SECOND_TO_MILLI)];
  #else
-@@ -790,9 +1406,9 @@ - (NSDate*) dateFromComponents: (NSDateComponents*) comps
+@@ -813,9 +1406,9 @@ - (NSDate*) dateFromComponents: (NSDateComponents*) comps
      {
        ucal_set (cal, UCAL_YEAR_WOY, (int32_t)amount);
      }
@@ -1303,7 +1200,7 @@ index 6c3d6bea4..db74a9c0d 100644
      }
  
    udate = ucal_getMillis(cal, &err);
-@@ -801,6 +1417,10 @@ - (NSDate*) dateFromComponents: (NSDateComponents*) comps
+@@ -824,6 +1417,10 @@ - (NSDate*) dateFromComponents: (NSDateComponents*) comps
      {
        return nil;
      }
@@ -1314,98 +1211,23 @@ index 6c3d6bea4..db74a9c0d 100644
  
    return [NSDate dateWithTimeIntervalSince1970: (udate / SECOND_TO_MILLI)];
  #else
-@@ -833,273 +1453,813 @@ - (void) setFirstWeekday: (NSUInteger)weekday
- #endif
+@@ -915,6 +1512,11 @@ - (NSRange) maximumRangeOfUnit: (NSCalendarUnit) unit
  }
  
--- (NSUInteger) minimumDaysInFirstWeek
-+- (NSUInteger) minimumDaysInFirstWeek
-+{
-+  return my->minimumDaysInFirstWeek;
-+}
-+
-+- (void) setMinimumDaysInFirstWeek: (NSUInteger)mdw
-+{
-+  my->minimumDaysInFirstWeek = (int32_t)mdw;
-+#if GS_USE_ICU == 1
-+  ucal_setAttribute(my->cal, UCAL_MINIMAL_DAYS_IN_FIRST_WEEK,
-+    my->minimumDaysInFirstWeek);
-+#endif
-+}
-+
-+- (NSTimeZone*) timeZone
-+{
-+  return my->tz;
-+}
-+
-+- (void) setTimeZone: (NSTimeZone*) tz
-+{
-+  if ([tz isEqual: my->tz])
-+    {
-+      return;
-+    }
-+
-+  ASSIGN(my->tz, tz);
-+  [self _resetCalendar];
-+}
-+
-+- (NSRange) maximumRangeOfUnit: (NSCalendarUnit) unit
-+{
-+  NSRange result = NSMakeRange (0, 0);
-+#if GS_USE_ICU == 1
-+  UCalendarDateFields dateField;
-+  UErrorCode err = U_ZERO_ERROR;
-+
-+  [self _resetCalendar];
-+  dateField = _NSCalendarUnitToDateField(unit);
-+  if (dateField != (UCalendarDateFields)-1)
-+    {
-+      // We really don't care if there are any errors...
-+      result.location =
-+        (NSUInteger)ucal_getLimit(my->cal, dateField, UCAL_MINIMUM, &err);
-+      result.length =
-+        (NSUInteger)ucal_getLimit(my->cal, dateField, UCAL_MAXIMUM, &err)
-+        - result.location + 1;
-+      // ICU's month is 0-based, while NSCalendar is 1-based
-+      if (dateField == UCAL_MONTH)
-+        {
-+          result.location += 1;
-+        }
-+    }
-+#endif
-+
-+  return result;
-+}
-+
-+- (NSRange) minimumRangeofUnit: (NSCalendarUnit) unit
+ - (NSRange) minimumRangeofUnit: (NSCalendarUnit) unit
 +{
 +  return [self minimumRangeOfUnit: unit];
 +}
 +
 +- (NSRange) minimumRangeOfUnit: (NSCalendarUnit) unit
-+{
-+  NSRange result = NSMakeRange (0, 0);
-+#if GS_USE_ICU == 1
-+  UCalendarDateFields dateField;
-+  UErrorCode err = U_ZERO_ERROR;
-+
-+  [self _resetCalendar];
-+  dateField = _NSCalendarUnitToDateField(unit);
-+  if (dateField != (UCalendarDateFields)-1)
-+    {
-+      // We really don't care if there are any errors...
-+      result.location =
-+        (NSUInteger)ucal_getLimit(my->cal, dateField, UCAL_GREATEST_MINIMUM, &err);
-+      result.length =
-+        (NSUInteger)ucal_getLimit(my->cal, dateField, UCAL_LEAST_MAXIMUM, &err)
-+        - result.location + 1;
-+      // ICU's month is 0-based, while NSCalendar is 1-based
-+      if (dateField == UCAL_MONTH)
-+        {
-+          result.location += 1;
-+        }
-+    }
-+#endif
+ {
+   NSRange result = NSMakeRange (0, 0);
+ #if GS_USE_ICU == 1
+@@ -938,159 +1540,474 @@ - (NSRange) minimumRangeofUnit: (NSCalendarUnit) unit
+         }
+     }
+ #endif
+-  return result;
 +  return result;
 +}
 +
@@ -1635,8 +1457,11 @@ index 6c3d6bea4..db74a9c0d 100644
 +
 +  return NO;
 +#endif
-+}
-+
+ }
+ 
+-- (NSUInteger) ordinalityOfUnit: (NSCalendarUnit) smaller
+-                         inUnit: (NSCalendarUnit) larger
+-                        forDate: (NSDate*) date
 +
 +- (NSDate*) dateWithEra: (NSInteger)eraValue
 +                   year: (NSInteger)yearValue
@@ -1646,7 +1471,8 @@ index 6c3d6bea4..db74a9c0d 100644
 +                 minute: (NSInteger)minuteValue
 +                 second: (NSInteger)secondValue
 +             nanosecond: (NSInteger)nanosecondValue
-+{
+ {
+-  return 0;
 +  NSDateComponents	*comps = AUTORELEASE([NSDateComponents new]);
 +
 +  [comps setEra: eraValue];
@@ -1658,8 +1484,11 @@ index 6c3d6bea4..db74a9c0d 100644
 +  [comps setSecond: secondValue];
 +  [comps setNanosecond: nanosecondValue];
 +  return [self dateFromComponents: comps];
-+}
-+
+ }
+ 
+-- (NSRange) rangeOfUnit: (NSCalendarUnit) smaller
+-                 inUnit: (NSCalendarUnit) larger
+-                forDate: (NSDate*) date
 +- (NSDate*) dateWithEra: (NSInteger)eraValue
 +      yearForWeekOfYear: (NSInteger)yearValue
 +             weekOfYear: (NSInteger)weekValue
@@ -1668,9 +1497,16 @@ index 6c3d6bea4..db74a9c0d 100644
 +                 minute: (NSInteger)minuteValue
 +                 second: (NSInteger)secondValue
 +             nanosecond: (NSInteger)nanosecondValue
-+{
+ {
+-  NSRange result = NSMakeRange (NSNotFound, NSNotFound);
+-#if GS_USE_ICU == 1
+-  UCalendarDateFields field = _NSRangeOfUnitField(smaller, larger);
 +  NSDateComponents	*comps = AUTORELEASE([NSDateComponents new]);
-+
+ 
+-  if (field != (UCalendarDateFields)-1)
+-    {
+-      UErrorCode	err = U_ZERO_ERROR;
+-      UDate		udate;
 +  [comps setEra: eraValue];
 +  [comps setYearForWeekOfYear: yearValue];
 +  [comps setWeekOfYear: weekValue];
@@ -1681,7 +1517,24 @@ index 6c3d6bea4..db74a9c0d 100644
 +  [comps setNanosecond: nanosecondValue];
 +  return [self dateFromComponents: comps];
 +}
-+
+ 
+-      [self _resetCalendar];
+-      udate = (UDate)floor([date timeIntervalSince1970] * 1000.0);
+-      ucal_setMillis(my->cal, udate, &err);
+-      result.location = (NSUInteger)
+-        ucal_getLimit(my->cal, field, UCAL_ACTUAL_MINIMUM, &err);
+-      result.length = (NSUInteger)
+-        ucal_getLimit(my->cal, field, UCAL_ACTUAL_MAXIMUM, &err)
+-        - result.location + 1;
+-      // ICU's month is 0-based, while NSCalendar is 1-based
+-      if (field == UCAL_MONTH)
+-        {
+-          result.location += 1;
+-        }
+-      if (U_FAILURE(err))
+-        {
+-          result = NSMakeRange (NSNotFound, NSNotFound);
+-        }
 +- (NSDate*) startOfDayForDate: (NSDate*)date
 +{
 +  NSDate	*start = nil;
@@ -1692,15 +1545,30 @@ index 6c3d6bea4..db74a9c0d 100644
 +                forDate: date])
 +    {
 +      return start;
-+    }
+     }
+-#endif
+-  return result;
 +  return nil;
-+}
-+
+ }
+ 
+-- (BOOL) rangeOfUnit: (NSCalendarUnit) unit
+-           startDate: (NSDate **) datep
+-            interval: (NSTimeInterval*)tip
+-             forDate: (NSDate*)date
 +- (NSDateComponents*) componentsInTimeZone: (NSTimeZone*)tz
 +                                  fromDate: (NSDate*)date
-+{
+ {
+-#if GS_USE_ICU == 1
+-  UErrorCode	err = U_ZERO_ERROR;
+-  UDate		udate, start, end;
+-  UCalendarDateFields	advance;
+-  BOOL		isWeek = NO;
+-  int32_t	era, year, month, day, hour, minute, second;
 +  NSCalendar	*cal = AUTORELEASE([self copy]);
-+
+ 
+-  [self _resetCalendar];
+-  udate = (UDate)floor([date timeIntervalSince1970] * 1000.0);
+-  ucal_setMillis(my->cal, udate, &err);
 +  [cal setTimeZone: tz];
 +  return [cal components: NSCalendarUnitEra | NSCalendarUnitYear
 +    | NSCalendarUnitMonth | NSCalendarUnitDay | NSCalendarUnitHour
@@ -1711,7 +1579,18 @@ index 6c3d6bea4..db74a9c0d 100644
 +    | NSCalendarUnitCalendar | NSCalendarUnitTimeZone
 +                fromDate: date];
 +}
-+
+ 
+-  era = ucal_get(my->cal, UCAL_ERA, &err);
+-  year = ucal_get(my->cal, UCAL_YEAR, &err);
+-  month = ucal_get(my->cal, UCAL_MONTH, &err);
+-  day = ucal_get(my->cal, UCAL_DAY_OF_MONTH, &err);
+-  hour = ucal_get(my->cal, UCAL_HOUR_OF_DAY, &err);
+-  minute = ucal_get(my->cal, UCAL_MINUTE, &err);
+-  second = ucal_get(my->cal, UCAL_SECOND, &err);
+-  if (U_FAILURE(err))
+-    {
+-      return NO;
+-    }
 +- (NSComparisonResult) compareDate: (NSDate*)date1
 +                            toDate: (NSDate*)date2
 +                 toUnitGranularity: (NSCalendarUnit)unit
@@ -1723,9 +1602,14 @@ index 6c3d6bea4..db74a9c0d 100644
 +  NSDateComponents	*c2;
 +  NSCalendarUnit	units;
 +  NSCalendarUnit	u;
-+
-+  switch (unit)
-+    {
+ 
+-  /* Rebuild the date from the requested unit downwards; the smaller fields
+-   * default to their minimum, giving the start of the unit. */
+-  ucal_clear(my->cal);
+-  ucal_set(my->cal, UCAL_ERA, era);
+-  ucal_set(my->cal, UCAL_YEAR, year);
+   switch (unit)
+     {
 +      case NSCalendarUnitNanosecond:
 +        return order;
 +      case NSCalendarUnitSecond:
@@ -1743,7 +1627,8 @@ index 6c3d6bea4..db74a9c0d 100644
 +      case NSCalendarUnitEra:
 +        units = NSCalendarUnitEra;
 +        break;
-+      case NSCalendarUnitYear:
+       case NSCalendarUnitYear:
+-        advance = UCAL_YEAR;
 +        units = NSCalendarUnitEra | NSCalendarUnitYear;
 +        break;
 +      case NSCalendarUnitYearForWeekOfYear:
@@ -1751,34 +1636,70 @@ index 6c3d6bea4..db74a9c0d 100644
 +        break;
 +      case NSCalendarUnitQuarter:
 +        units = NSCalendarUnitEra | NSCalendarUnitYear | NSCalendarUnitQuarter;
-+        break;
-+      case NSCalendarUnitMonth:
+         break;
+       case NSCalendarUnitMonth:
+-        ucal_set(my->cal, UCAL_MONTH, month);
+-        advance = UCAL_MONTH;
 +        units = NSCalendarUnitEra | NSCalendarUnitYear | NSCalendarUnitMonth;
-+        break;
-+      case NSCalendarUnitWeekOfYear:
+         break;
+       case NSCalendarUnitWeekOfYear:
 +        units = NSCalendarUnitEra | NSCalendarUnitYearForWeekOfYear
 +          | NSCalendarUnitWeekOfYear;
 +        break;
-+      case NSCalendarUnitWeekOfMonth:
-+      case NSCalendarUnitWeekdayOrdinal:
+       case NSCalendarUnitWeekOfMonth:
+-        isWeek = YES;
+-        /* fall through to set the day, then roll back to the first weekday */
+-      case NSCalendarUnitDay:
+-      case NSCalendarUnitWeekday:
+       case NSCalendarUnitWeekdayOrdinal:
+-        ucal_set(my->cal, UCAL_MONTH, month);
+-        ucal_set(my->cal, UCAL_DAY_OF_MONTH, day);
+-        advance = UCAL_DAY_OF_MONTH;
+-        break;
+-      case NSCalendarUnitHour:
+-        ucal_set(my->cal, UCAL_MONTH, month);
+-        ucal_set(my->cal, UCAL_DAY_OF_MONTH, day);
+-        ucal_set(my->cal, UCAL_HOUR_OF_DAY, hour);
+-        advance = UCAL_HOUR_OF_DAY;
+-        break;
+-      case NSCalendarUnitMinute:
+-        ucal_set(my->cal, UCAL_MONTH, month);
+-        ucal_set(my->cal, UCAL_DAY_OF_MONTH, day);
+-        ucal_set(my->cal, UCAL_HOUR_OF_DAY, hour);
+-        ucal_set(my->cal, UCAL_MINUTE, minute);
+-        advance = UCAL_MINUTE;
 +        units = NSCalendarUnitEra | NSCalendarUnitYear
 +          | NSCalendarUnitMonth | unit;
-+        break;
+         break;
+-      case NSCalendarUnitSecond:
+-        ucal_set(my->cal, UCAL_MONTH, month);
+-        ucal_set(my->cal, UCAL_DAY_OF_MONTH, day);
+-        ucal_set(my->cal, UCAL_HOUR_OF_DAY, hour);
+-        ucal_set(my->cal, UCAL_MINUTE, minute);
+-        ucal_set(my->cal, UCAL_SECOND, second);
+-        advance = UCAL_SECOND;
 +      case NSCalendarUnitDay:
 +      case NSCalendarUnitWeekday:
 +        units = NSCalendarUnitEra | NSCalendarUnitYear
 +          | NSCalendarUnitMonth | NSCalendarUnitDay;
-+        break;
-+      default:
+         break;
+       default:
+-        return NO;	// Era and any composite units are not handled.
 +        [NSException raise: NSInvalidArgumentException
 +                    format: @"%@ unit %lu is not supported",
 +          NSStringFromSelector(_cmd), (unsigned long)unit];
 +        return NSOrderedSame;
-+    }
+     }
+-
+-  if (isWeek == YES)
 +  c1 = [self components: units fromDate: date1];
 +  c2 = [self components: units fromDate: date2];
 +  for (u = 1; u <= units; u <<= 1)
-+    {
+     {
+-      int32_t	dow = ucal_get(my->cal, UCAL_DAY_OF_WEEK, &err);
+-      int32_t	back = (dow - (int32_t)my->firstWeekday + 7) % 7;
+-
+-      ucal_add(my->cal, UCAL_DAY_OF_MONTH, -back, &err);
 +      if ((units & u) && [c1 valueForComponent: u] != [c2 valueForComponent: u])
 +        {
 +          return order;
@@ -1787,7 +1708,7 @@ index 6c3d6bea4..db74a9c0d 100644
 +  if ([c1 leapMonth] != [c2 leapMonth])
 +    {
 +      return order;
-+    }
+     }
 +  return NSOrderedSame;
 +}
 +
@@ -1822,113 +1743,97 @@ index 6c3d6bea4..db74a9c0d 100644
 +}
 +
 +- (BOOL) isDateInTomorrow: (NSDate*)date
- {
--  return my->minimumDaysInFirstWeek;
++{
 +  NSDate	*day = [self dateByAddingUnit: NSCalendarUnitDay
 +					value: 1
 +				       toDate: [NSDate date]
 +				      options: 0];
 +
 +  return [self isDate: date inSameDayAsDate: day];
- }
- 
--- (void) setMinimumDaysInFirstWeek: (NSUInteger)mdw
++}
++
 +- (BOOL) isDateInWeekend: (NSDate*)date
- {
--  my->minimumDaysInFirstWeek = (int32_t)mdw;
- #if GS_USE_ICU == 1
--  ucal_setAttribute(my->cal, UCAL_MINIMAL_DAYS_IN_FIRST_WEEK,
--    my->minimumDaysInFirstWeek);
++{
++#if GS_USE_ICU == 1
 +  UErrorCode	err = U_ZERO_ERROR;
 +  UBool		result = ucal_isWeekend(my->cal, _udate(date), &err);
 +
 +  return U_SUCCESS(err) && result;
 +#else
 +  return NO;
- #endif
- }
- 
--- (NSTimeZone*) timeZone
++#endif
++}
++
 +- (BOOL) rangeOfWeekendStartDate: (NSDate**)datep
 +                        interval: (NSTimeInterval*)tip
 +                  containingDate: (NSDate*)date
- {
--  return my->tz;
--}
++{
 +#if GS_USE_ICU == 1
 +  int32_t	jd;
 +  int32_t	first;
 +  int32_t	next;
 +  UDate		start;
  
--- (void) setTimeZone: (NSTimeZone*) tz
--{
--  if ([tz isEqual: my->tz])
+-  start = ucal_getMillis(my->cal, &err);
+-  if (isWeek == YES)
 +  if (![self isDateInWeekend: date])
      {
--      return;
+-      ucal_add(my->cal, UCAL_DAY_OF_MONTH, 7, &err);
 +      return NO;
      }
--
--  ASSIGN(my->tz, tz);
--  [self _resetCalendar];
+-  else
 +  jd = _julianDay(my->cal, _udate(date));
 +  for (first = jd; first > jd - 7 && _isWeekendDay(my->cal, first - 1);)
-+    {
+     {
+-      ucal_add(my->cal, advance, 1, &err);
 +      first--;
-+    }
+     }
+-  end = ucal_getMillis(my->cal, &err);
+-  if (U_FAILURE(err))
 +  for (next = jd + 1; next < jd + 8 && _isWeekendDay(my->cal, next);)
-+    {
+     {
+-      return NO;
 +      next++;
-+    }
+     }
+-
 +  start = _startOfDay(my->cal, first);
-+  if (datep != NULL)
-+    {
-+      *datep = [NSDate dateWithTimeIntervalSince1970: start / 1000.0];
-+    }
-+  if (tip != NULL)
-+    {
+   if (datep != NULL)
+     {
+       *datep = [NSDate dateWithTimeIntervalSince1970: start / 1000.0];
+     }
+   if (tip != NULL)
+     {
+-      *tip = (end - start) / 1000.0;
 +      *tip = (_startOfDay(my->cal, next) - start) / 1000.0;
-+    }
-+  return YES;
-+#else
-+  return NO;
-+#endif
+     }
+   return YES;
+ #else
+@@ -1098,34 +2015,251 @@ - (BOOL) rangeOfUnit: (NSCalendarUnit) unit
+ #endif
  }
  
--- (NSRange) maximumRangeOfUnit: (NSCalendarUnit) unit
+-- (BOOL) isEqual: (id) obj
 +- (BOOL) nextWeekendStartDate: (NSDate**)datep
 +                     interval: (NSTimeInterval*)tip
 +                      options: (NSCalendarOptions)options
 +                    afterDate: (NSDate*)date
  {
--  NSRange result = NSMakeRange (0, 0);
  #if GS_USE_ICU == 1
--  UCalendarDateFields dateField;
--  UErrorCode err = U_ZERO_ERROR;
+-  if ([obj isKindOfClass: [NSCalendar class]] == NO)
 +  BOOL		backwards = (options & NSCalendarSearchBackwards) ? YES : NO;
 +  NSDate	*start = nil;
 +  int32_t	jd;
 +  int		n;
- 
--  [self _resetCalendar];
--  dateField = _NSCalendarUnitToDateField(unit);
--  if (dateField != (UCalendarDateFields)-1)
++
 +  jd = _julianDay(my->cal, _udate(date));
 +  if (backwards && [self rangeOfWeekendStartDate: &start
 +					interval: NULL
 +				  containingDate: date])
      {
--      // We really don't care if there are any errors...
--      result.location =
--        (NSUInteger)ucal_getLimit(my->cal, dateField, UCAL_MINIMUM, &err);
--      result.length =
--        (NSUInteger)ucal_getLimit(my->cal, dateField, UCAL_MAXIMUM, &err)
--        - result.location + 1;
--      // ICU's month is 0-based, while NSCalendar is 1-based
--      if (dateField == UCAL_MONTH)
+-      return NO;
 +      jd = _julianDay(my->cal, _udate(start)) - 1;
-+    }
+     }
+-  return (BOOL)ucal_equivalentTo(my->cal, [obj _UCalendar]);
 +  else if (!backwards)
 +    {
 +      jd++;
@@ -1936,100 +1841,77 @@ index 6c3d6bea4..db74a9c0d 100644
 +  for (n = 0; n < 14; n++, jd += backwards ? -1 : 1)
 +    {
 +      if (_isWeekendDay(my->cal, jd) && !_isWeekendDay(my->cal, jd - 1))
-         {
--          result.location += 1;
++        {
 +          start = [NSDate dateWithTimeIntervalSince1970:
 +            _startOfDay(my->cal, jd) / 1000.0];
 +          return [self rangeOfWeekendStartDate: datep
 +				      interval: tip
 +				containingDate: start];
-         }
-     }
++        }
++    }
 +  return NO;
-+#else
+ #else
+-  if ([obj isKindOfClass: [self class]])
 +  return NO;
- #endif
--
--  return result;
- }
- 
--- (NSRange) minimumRangeofUnit: (NSCalendarUnit) unit
++#endif
++}
++
 +- (NSDateComponents*) components: (NSCalendarUnit)unitFlags
 +              fromDateComponents: (NSDateComponents*)startingDateComp
 +                toDateComponents: (NSDateComponents*)resultDateComp
 +                         options: (NSCalendarOptions)options
- {
--  NSRange result = NSMakeRange (0, 0);
--#if GS_USE_ICU == 1
--  UCalendarDateFields dateField;
--  UErrorCode err = U_ZERO_ERROR;
++{
 +  NSDate	*from = [self dateFromComponents: startingDateComp];
 +  NSDate	*to = [self dateFromComponents: resultDateComp];
- 
--  [self _resetCalendar];
--  dateField = _NSCalendarUnitToDateField(unit);
--  if (dateField != (UCalendarDateFields)-1)
++
 +  if (from == nil || to == nil)
      {
--      // We really don't care if there are any errors...
--      result.location =
--        (NSUInteger)ucal_getLimit(my->cal, dateField, UCAL_GREATEST_MINIMUM, &err);
--      result.length =
--        (NSUInteger)ucal_getLimit(my->cal, dateField, UCAL_LEAST_MAXIMUM, &err)
--        - result.location + 1;
--      // ICU's month is 0-based, while NSCalendar is 1-based
--      if (dateField == UCAL_MONTH)
--        {
--          result.location += 1;
--        }
+-      if (![my->identifier isEqual: [obj calendarIdentifier]])
+-        return NO;
+-      if (![my->localeID isEqual: [obj localeIdentifier]])
+-        return NO;
+-      if (![my->tz isEqual: [obj timeZone]])
+-        return NO;
+-      if (my->firstWeekday != [obj firstWeekday])
+-        return NO;
+-      if (my->minimumDaysInFirstWeek != [obj minimumDaysInFirstWeek])
+-        return NO;
+-      return YES;
 +      return nil;
      }
--#endif
--  return result;
 +  return [self components: unitFlags
 +                 fromDate: from
 +                   toDate: to
 +                  options: options];
- }
++}
  
--- (NSUInteger) ordinalityOfUnit: (NSCalendarUnit) smaller
--                         inUnit: (NSCalendarUnit) larger
--                        forDate: (NSDate*) date
+-  return NO;
 +- (NSDate*) dateByAddingUnit: (NSCalendarUnit)unit
 +                       value: (NSInteger)value
 +                      toDate: (NSDate*)date
 +                     options: (NSCalendarOptions)options
- {
--  return 0;
++{
 +  NSDateComponents	*comps = AUTORELEASE([NSDateComponents new]);
 +
 +  [comps setValue: value forComponent: unit];
 +  return [self dateByAddingComponents: comps toDate: date options: options];
- }
- 
--- (NSRange) rangeOfUnit: (NSCalendarUnit) smaller
--                 inUnit: (NSCalendarUnit) larger
--                forDate: (NSDate*) date
++}
++
 +- (NSDate*) _nextDateAfterDate: (NSDate*)date
 +            matchingComponents: (NSDateComponents*)comps
 +                       options: (NSCalendarOptions)options
 +                          keep: (NSDate*)keep
 +                         exact: (BOOL*)exact
- {
--  NSRange result = NSMakeRange (NSNotFound, NSNotFound);
- #if GS_USE_ICU == 1
--  UCalendarDateFields field = _NSRangeOfUnitField(smaller, larger);
++{
++#if GS_USE_ICU == 1
 +  UErrorCode	err = U_ZERO_ERROR;
 +  UCalendar	*cal;
 +  GSMatch	m;
 +  UDate		result;
 +  BOOL		found;
- 
--  if (field != (UCalendarDateFields)-1)
++
 +  if (!_setUpMatch(&m, comps, options))
-     {
--      UErrorCode	err = U_ZERO_ERROR;
--      UDate		udate;
++    {
 +      return nil;
 +    }
 +  m.firstWeekday = (int32_t)my->firstWeekday;
@@ -2052,19 +1934,9 @@ index 6c3d6bea4..db74a9c0d 100644
 +  return [NSDate dateWithTimeIntervalSince1970: result / SECOND_TO_MILLI];
 +#else
 +  return nil;
-+#endif
-+}
+ #endif
+ }
  
--      [self _resetCalendar];
--      udate = (UDate)floor([date timeIntervalSince1970] * 1000.0);
--      ucal_setMillis(my->cal, udate, &err);
--      result.location = (NSUInteger)
--        ucal_getLimit(my->cal, field, UCAL_ACTUAL_MINIMUM, &err);
--      result.length = (NSUInteger)
--        ucal_getLimit(my->cal, field, UCAL_ACTUAL_MAXIMUM, &err)
--        - result.location + 1;
--      // ICU's month is 0-based, while NSCalendar is 1-based
--      if (field == UCAL_MONTH)
 +- (void) enumerateDatesStartingAfterDate: (NSDate*)start
 +                      matchingComponents: (NSDateComponents*)comps
 +                                 options: (NSCalendarOptions)opts
@@ -2085,127 +1957,45 @@ index 6c3d6bea4..db74a9c0d 100644
 +                                 keep: start
 +                                exact: &exact];
 +      if (next == nil)
-         {
--          result.location += 1;
++        {
 +          stop = YES;
-         }
--      if (U_FAILURE(err))
++        }
 +      else
-         {
--          result = NSMakeRange (NSNotFound, NSNotFound);
++        {
 +          CALL_BLOCK(block, next, exact, &stop);
 +          ASSIGN(date, next);
-         }
++        }
 +      [pool drain];
-     }
--#endif
--  return result;
++    }
 +  RELEASE(date);
- }
- 
--- (BOOL) rangeOfUnit: (NSCalendarUnit) unit
--           startDate: (NSDate **) datep
--            interval: (NSTimeInterval*)tip
--             forDate: (NSDate*)date
++}
++
 +- (NSDate*) nextDateAfterDate: (NSDate*)date
 +           matchingComponents: (NSDateComponents*)comps
 +                      options: (NSCalendarOptions)options
- {
--#if GS_USE_ICU == 1
--  UErrorCode	err = U_ZERO_ERROR;
--  UDate		udate, start, end;
--  UCalendarDateFields	advance;
--  BOOL		isWeek = NO;
--  int32_t	era, year, month, day, hour, minute, second;
++{
 +  BOOL	exact;
- 
--  [self _resetCalendar];
--  udate = (UDate)floor([date timeIntervalSince1970] * 1000.0);
--  ucal_setMillis(my->cal, udate, &err);
++
 +  return [self _nextDateAfterDate: date
 +               matchingComponents: comps
 +                          options: options
 +                             keep: date
 +                            exact: &exact];
 +}
- 
--  era = ucal_get(my->cal, UCAL_ERA, &err);
--  year = ucal_get(my->cal, UCAL_YEAR, &err);
--  month = ucal_get(my->cal, UCAL_MONTH, &err);
--  day = ucal_get(my->cal, UCAL_DAY_OF_MONTH, &err);
--  hour = ucal_get(my->cal, UCAL_HOUR_OF_DAY, &err);
--  minute = ucal_get(my->cal, UCAL_MINUTE, &err);
--  second = ucal_get(my->cal, UCAL_SECOND, &err);
--  if (U_FAILURE(err))
--    {
--      return NO;
--    }
++
 +- (NSDate*) nextDateAfterDate: (NSDate*)date
 +                 matchingUnit: (NSCalendarUnit)unit
 +                        value: (NSInteger)value
 +                      options: (NSCalendarOptions)options
 +{
 +  NSDateComponents	*comps = AUTORELEASE([NSDateComponents new]);
- 
--  /* Rebuild the date from the requested unit downwards; the smaller fields
--   * default to their minimum, giving the start of the unit. */
--  ucal_clear(my->cal);
--  ucal_set(my->cal, UCAL_ERA, era);
--  ucal_set(my->cal, UCAL_YEAR, year);
--  switch (unit)
--    {
--      case NSCalendarUnitYear:
--        advance = UCAL_YEAR;
--        break;
--      case NSCalendarUnitMonth:
--        ucal_set(my->cal, UCAL_MONTH, month);
--        advance = UCAL_MONTH;
--        break;
--      case NSCalendarUnitWeekOfYear:
--      case NSCalendarUnitWeekOfMonth:
--        isWeek = YES;
--        /* fall through to set the day, then roll back to the first weekday */
--      case NSCalendarUnitDay:
--      case NSCalendarUnitWeekday:
--      case NSCalendarUnitWeekdayOrdinal:
--        ucal_set(my->cal, UCAL_MONTH, month);
--        ucal_set(my->cal, UCAL_DAY_OF_MONTH, day);
--        advance = UCAL_DAY_OF_MONTH;
--        break;
--      case NSCalendarUnitHour:
--        ucal_set(my->cal, UCAL_MONTH, month);
--        ucal_set(my->cal, UCAL_DAY_OF_MONTH, day);
--        ucal_set(my->cal, UCAL_HOUR_OF_DAY, hour);
--        advance = UCAL_HOUR_OF_DAY;
--        break;
--      case NSCalendarUnitMinute:
--        ucal_set(my->cal, UCAL_MONTH, month);
--        ucal_set(my->cal, UCAL_DAY_OF_MONTH, day);
--        ucal_set(my->cal, UCAL_HOUR_OF_DAY, hour);
--        ucal_set(my->cal, UCAL_MINUTE, minute);
--        advance = UCAL_MINUTE;
--        break;
--      case NSCalendarUnitSecond:
--        ucal_set(my->cal, UCAL_MONTH, month);
--        ucal_set(my->cal, UCAL_DAY_OF_MONTH, day);
--        ucal_set(my->cal, UCAL_HOUR_OF_DAY, hour);
--        ucal_set(my->cal, UCAL_MINUTE, minute);
--        ucal_set(my->cal, UCAL_SECOND, second);
--        advance = UCAL_SECOND;
--        break;
--      default:
--        return NO;	// Era and any composite units are not handled.
--    }
++
 +  [comps setValue: value forComponent: unit];
 +  return [self nextDateAfterDate: date
 +              matchingComponents: comps
 +                         options: options];
 +}
- 
--  if (isWeek == YES)
--    {
--      int32_t	dow = ucal_get(my->cal, UCAL_DAY_OF_WEEK, &err);
--      int32_t	back = (dow - (int32_t)my->firstWeekday + 7) % 7;
++
 +- (NSDate*) nextDateAfterDate: (NSDate*)date
 +                 matchingHour: (NSInteger)hourValue
 +                       minute: (NSInteger)minuteValue
@@ -2213,9 +2003,7 @@ index 6c3d6bea4..db74a9c0d 100644
 +                      options: (NSCalendarOptions)options
 +{
 +  NSDateComponents	*comps = AUTORELEASE([NSDateComponents new]);
- 
--      ucal_add(my->cal, UCAL_DAY_OF_MONTH, -back, &err);
--    }
++
 +  [comps setHour: hourValue];
 +  [comps setMinute: minuteValue];
 +  [comps setSecond: secondValue];
@@ -2223,39 +2011,22 @@ index 6c3d6bea4..db74a9c0d 100644
 +              matchingComponents: comps
 +                         options: options];
 +}
- 
--  start = ucal_getMillis(my->cal, &err);
--  if (isWeek == YES)
--    {
--      ucal_add(my->cal, UCAL_DAY_OF_MONTH, 7, &err);
--    }
--  else
--    {
--      ucal_add(my->cal, advance, 1, &err);
--    }
--  end = ucal_getMillis(my->cal, &err);
--  if (U_FAILURE(err))
++
 +- (NSDate*) dateBySettingUnit: (NSCalendarUnit)unit
 +                        value: (NSInteger)v
 +                       ofDate: (NSDate*)date
 +                      options: (NSCalendarOptions)opts
 +{
 +  if ([self component: unit fromDate: date] == v)
-     {
--      return NO;
++    {
 +      return date;
-     }
++    }
 +  return [self nextDateAfterDate: date
 +                    matchingUnit: unit
 +                           value: v
 +                         options: opts];
 +}
- 
--  if (datep != NULL)
--    {
--      *datep = [NSDate dateWithTimeIntervalSince1970: start / 1000.0];
--    }
--  if (tip != NULL)
++
 +- (NSDate*) dateBySettingHour: (NSInteger)h
 +                       minute: (NSInteger)m
 +                       second: (NSInteger)s
@@ -2265,14 +2036,9 @@ index 6c3d6bea4..db74a9c0d 100644
 +  NSDate	*start = [self startOfDayForDate: date];
 +
 +  if (start == nil || h < 0 || h > 23 || m < 0 || m > 59 || s < 0 || s > 59)
-     {
--      *tip = (end - start) / 1000.0;
++    {
 +      return nil;
-     }
--  return YES;
--#else
--  return NO;
--#endif
++    }
 +  opts = (opts & (NSCalendarMatchStrictly | NSCalendarMatchLast))
 +    | (opts & NSCalendarMatchStrictly ? 0 : NSCalendarMatchNextTime);
 +  return [self nextDateAfterDate: [start dateByAddingTimeInterval: -0.001]
@@ -2280,15 +2046,10 @@ index 6c3d6bea4..db74a9c0d 100644
 +                          minute: m
 +                          second: s
 +                         options: opts];
- }
- 
--- (BOOL) isEqual: (id) obj
++}
++
 +- (BOOL) date: (NSDate*)date matchesComponents: (NSDateComponents*)components
- {
--#if GS_USE_ICU == 1
--  return (BOOL)ucal_equivalentTo(my->cal, [obj _UCalendar]);
--#else
--  if ([obj isKindOfClass: [self class]])
++{
 +  NSCalendarUnit	units = NSCalendarUnitEra | NSCalendarUnitYear
 +    | NSCalendarUnitMonth | NSCalendarUnitDay | NSCalendarUnitHour
 +    | NSCalendarUnitMinute | NSCalendarUnitSecond | NSCalendarUnitWeekday
@@ -2299,25 +2060,11 @@ index 6c3d6bea4..db74a9c0d 100644
 +  NSCalendarUnit	u;
 +
 +  for (u = 1; u <= units; u <<= 1)
-     {
--      if (![my->identifier isEqual: [obj calendarIdentifier]])
--        return NO;
--      if (![my->localeID isEqual: [obj localeIdentifier]])
--        return NO;
--      if (![my->tz isEqual: [obj timeZone]])
--        return NO;
--      if (my->firstWeekday != [obj firstWeekday])
--        return NO;
--      if (my->minimumDaysInFirstWeek != [obj minimumDaysInFirstWeek])
--        return NO;
--      return YES;
--    }
++    {
 +      if (units & u)
 +        {
 +          NSInteger	v = [components valueForComponent: u];
- 
--  return NO;
--#endif
++
 +          if (v != NSDateComponentUndefined && v != [comps valueForComponent: u])
 +            {
 +              return NO;
@@ -2325,13 +2072,12 @@ index 6c3d6bea4..db74a9c0d 100644
 +        }
 +    }
 +  return YES;
- }
- 
--
++}
++
  - (void) getEra: (NSInteger*)eraValuePointer
             year: (NSInteger*)yearValuePointer
            month: (NSInteger*)monthValuePointer
-@@ -1152,7 +2312,7 @@ - (void) getHour: (NSInteger*)hourValuePointer
+@@ -1178,7 +2312,7 @@ - (void) getHour: (NSInteger*)hourValuePointer
    if (secondValuePointer != NULL)
      *secondValuePointer = ucal_get(my->cal, UCAL_SECOND, &err);
    if (nanosecondValuePointer != NULL)
@@ -2340,32 +2086,7 @@ index 6c3d6bea4..db74a9c0d 100644
  #endif
  }
  
-@@ -1207,16 +2367,17 @@ - (id) copyWithZone: (NSZone*)zone
- {
-   NSCalendar *result;
- 
--  if (NSShouldRetainWithZone(self, zone))
-+  result = [[[self class] allocWithZone: zone]
-+    initWithCalendarIdentifier: my->identifier];
-+  [result _setLocaleIdentifier: my->localeID];
-+  [result setTimeZone: my->tz];
-+  if (my->firstWeekday != NSNotFound)
-     {
--      return RETAIN(self);
-+      [result setFirstWeekday: my->firstWeekday];
-     }
--  else
-+  if (my->minimumDaysInFirstWeek != NSNotFound)
-     {
--      result = [[[self class] allocWithZone: zone]
--        initWithCalendarIdentifier: my->identifier];
--      [result _setLocaleIdentifier: my->localeID];
--      [result setTimeZone: my->tz];
-+      [result setMinimumDaysInFirstWeek: my->minimumDaysInFirstWeek];
-     }
- 
-   return result;
-@@ -1365,6 +2526,11 @@ - (NSInteger) yearForWeekOfYear
+@@ -1392,6 +2526,11 @@ - (NSInteger) yearForWeekOfYear
    return my->yearForWeekOfYear;
  }
  
@@ -2377,16 +2098,7 @@ index 6c3d6bea4..db74a9c0d 100644
  - (BOOL) leapMonth
  {
    return my->leapMonth;
-@@ -1470,7 +2636,7 @@ - (void) setLeapMonth: (BOOL) v
- 
- - (void) setCalendar: (NSCalendar*) cal
- {
--  ASSIGN(my->cal, cal);
-+  ASSIGNCOPY(my->cal, cal);
- }
- 
- - (void) setTimeZone: (NSTimeZone*) tz
-@@ -1489,7 +2655,43 @@ - (BOOL) isValidDate
+@@ -1516,7 +2655,43 @@ - (BOOL) isValidDate
  
  - (BOOL) isValidDateInCalendar: (NSCalendar*) calendar
  {
@@ -2431,7 +2143,7 @@ index 6c3d6bea4..db74a9c0d 100644
  }
  
  - (NSInteger) valueForComponent: (NSCalendarUnit) unit
-@@ -1511,7 +2713,7 @@ - (NSInteger) valueForComponent: (NSCalendarUnit) unit
+@@ -1538,7 +2713,7 @@ - (NSInteger) valueForComponent: (NSCalendarUnit) unit
        case NSWeekCalendarUnit: return my->week;
        case NSCalendarUnitYearForWeekOfYear: return my->yearForWeekOfYear;
        case NSCalendarUnitNanosecond: return my->nanosecond;
@@ -2440,7 +2152,7 @@ index 6c3d6bea4..db74a9c0d 100644
      }
  }
  
-@@ -1570,6 +2772,39 @@ - (void) setValue: (NSInteger) value
+@@ -1597,6 +2772,39 @@ - (void) setValue: (NSInteger) value
      }
  }
  
@@ -2480,41 +2192,6 @@ index 6c3d6bea4..db74a9c0d 100644
  - (id) copyWithZone: (NSZone*)zone
  {
    NSDateComponents  *c = [[NSDateComponents allocWithZone: zone] init];
-diff --git a/Source/externs.m b/Source/externs.m
-index 8a9f41fcd..f89a3e37d 100644
---- a/Source/externs.m
-+++ b/Source/externs.m
-@@ -484,25 +484,25 @@
- GS_DECLARE NSString* const NSRepublicOfChinaCalendar = @"roc";
- GS_DECLARE NSString* const NSPersianCalendar = @"persian";
- GS_DECLARE NSString* const NSIndianCalendar = @"indian";
--GS_DECLARE NSString* const NSISO8601Calendar = @"";
-+GS_DECLARE NSString* const NSISO8601Calendar = @"iso8601";
- 
- /* NSLocale New Calendar ID Keys */
- GS_DECLARE NSString* const NSCalendarIdentifierGregorian = @"gregorian";
- GS_DECLARE NSString* const NSCalendarIdentifierBuddhist = @"buddhist";
- GS_DECLARE NSString* const NSCalendarIdentifierChinese = @"chinese";
- GS_DECLARE NSString* const NSCalendarIdentifierCoptic = @"coptic";
--GS_DECLARE NSString* const NSCalendarIdentifierEthiopicAmeteMihret = @"ethiopic-amete-mihret";
-+GS_DECLARE NSString* const NSCalendarIdentifierEthiopicAmeteMihret = @"ethiopic";
- GS_DECLARE NSString* const NSCalendarIdentifierEthiopicAmeteAlem = @"ethiopic-amete-alem";
- GS_DECLARE NSString* const NSCalendarIdentifierHebrew = @"hebrew";
--GS_DECLARE NSString* const NSCalendarIdentifierISO8601 = @"";
-+GS_DECLARE NSString* const NSCalendarIdentifierISO8601 = @"iso8601";
- GS_DECLARE NSString* const NSCalendarIdentifierIndian = @"indian";
- GS_DECLARE NSString* const NSCalendarIdentifierIslamic = @"islamic";
- GS_DECLARE NSString* const NSCalendarIdentifierIslamicCivil = @"islamic-civil";
- GS_DECLARE NSString* const NSCalendarIdentifierJapanese = @"japanese";
- GS_DECLARE NSString* const NSCalendarIdentifierPersian = @"persian";
- GS_DECLARE NSString* const NSCalendarIdentifierRepublicOfChina = @"roc";
--GS_DECLARE NSString* const NSCalendarIdentifierIslamicTabular = @"islamic-tabular";
--GS_DECLARE NSString* const NSCalendarIdentifierIslamicUmmAlQura = @"islamic-umm-al-qura";
-+GS_DECLARE NSString* const NSCalendarIdentifierIslamicTabular = @"islamic-tbla";
-+GS_DECLARE NSString* const NSCalendarIdentifierIslamicUmmAlQura = @"islamic-umalqura";
- 
- /* NSMetadata */
- GS_DECLARE NSString* const NSMetadataQueryUserHomeScope = @"NSMetadataQueryUserHomeScope";
 diff --git a/Tests/base/NSCalendar/components.m b/Tests/base/NSCalendar/components.m
 new file mode 100644
 index 000000000..85fee92c9
@@ -3536,116 +3213,6 @@ index 000000000..6e00a780d
 +
 +    RELEASE(cal);
 +  END_SET("NSCalendar 10.9 features")
-+  return 0;
-+}
-diff --git a/Tests/base/NSCalendar/identifiers.m b/Tests/base/NSCalendar/identifiers.m
-new file mode 100644
-index 000000000..65d6b01f6
---- /dev/null
-+++ b/Tests/base/NSCalendar/identifiers.m
-@@ -0,0 +1,104 @@
-+/*
-+ * identifiers.m - calendar identifiers and copies of calendars.
-+ *
-+ * Every expected value is what macOS 15 returns for the same call, with the
-+ * same calendar (Gregorian, first weekday Sunday, one day in the first
-+ * week) and time zone.
-+ */
-+#import <Foundation/Foundation.h>
-+#import "Testing.h"
-+
-+#if	defined(GS_USE_ICU)
-+#define	NSCALENDAR_SUPPORTED	GS_USE_ICU
-+#else
-+#define	NSCALENDAR_SUPPORTED	1 /* Assume Apple support */
-+#endif
-+
-+#define	X	NSDateComponentUndefined
-+
-+static NSCalendar	*cal = nil;
-+
-+static void
-+setup(NSString *zone, NSString *locale)
-+{
-+  RELEASE(cal);
-+  cal = [[NSCalendar alloc]
-+    initWithCalendarIdentifier: NSCalendarIdentifierGregorian];
-+  [cal setLocale: AUTORELEASE([[NSLocale alloc]
-+    initWithLocaleIdentifier: locale])];
-+  [cal setTimeZone: [NSTimeZone timeZoneWithName: zone]];
-+  [cal setFirstWeekday: 1];
-+  [cal setMinimumDaysInFirstWeek: 1];
-+}
-+
-+static NSDateComponents *
-+YMD(NSInteger y, NSInteger mo, NSInteger d, NSInteger h, NSInteger mi,
-+  NSInteger s)
-+{
-+  NSDateComponents	*c = AUTORELEASE([NSDateComponents new]);
-+
-+  [c setYear: y];
-+  [c setMonth: mo];
-+  [c setDay: d];
-+  [c setHour: h];
-+  [c setMinute: mi];
-+  [c setSecond: s];
-+  return c;
-+}
-+
-+int main()
-+{
-+  START_SET("NSCalendar identifiers")
-+    NSDateComponents	*c;
-+    unsigned		i;
-+
-+    if (!NSCALENDAR_SUPPORTED)
-+      SKIP("NSCalendar not supported\nThe ICU library was not available when GNUstep-base was built")
-+
-+
-+    PASS_EQUAL(NSCalendarIdentifierISO8601, @"iso8601",
-+      "NSCalendarIdentifierISO8601 is ICU's name");
-+    PASS_EQUAL(NSCalendarIdentifierEthiopicAmeteMihret, @"ethiopic",
-+      "NSCalendarIdentifierEthiopicAmeteMihret is ICU's name");
-+    PASS_EQUAL(NSCalendarIdentifierIslamicTabular, @"islamic-tbla",
-+      "NSCalendarIdentifierIslamicTabular is ICU's name");
-+    PASS_EQUAL(NSCalendarIdentifierIslamicUmmAlQura, @"islamic-umalqura",
-+      "NSCalendarIdentifierIslamicUmmAlQura is ICU's name");
-+    {
-+      NSString	*known[] = { NSCalendarIdentifierGregorian,
-+	NSCalendarIdentifierISO8601, NSCalendarIdentifierHebrew,
-+	NSCalendarIdentifierIslamicUmmAlQura, NSCalendarIdentifierJapanese,
-+	NSCalendarIdentifierChinese };
-+      NSCalendar	*iso;
-+
-+      for (i = 0; i < sizeof(known) / sizeof(known[0]); i++)
-+	{
-+	  PASS_EQUAL([[NSCalendar calendarWithIdentifier: known[i]]
-+	    calendarIdentifier], known[i],
-+	    "+calendarWithIdentifier: %s", [known[i] UTF8String]);
-+	}
-+      PASS([NSCalendar calendarWithIdentifier: @"bogus"] == nil,
-+	"+calendarWithIdentifier: an unknown identifier");
-+      PASS([NSCalendar calendarWithIdentifier: @"gregory"] == nil,
-+	"+calendarWithIdentifier: the BCP 47 name is not an identifier");
-+      iso = [NSCalendar calendarWithIdentifier: NSCalendarIdentifierISO8601];
-+      PASS([iso firstWeekday] == 2 && [iso minimumDaysInFirstWeek] == 4,
-+	"the ISO 8601 calendar's weeks start on Monday with four days");
-+    }
-+
-+    setup(@"UTC", @"en_US");
-+    c = YMD(2024, 1, 1, 10, X, X);
-+    [c setCalendar: cal];
-+    PASS([c calendar] != cal, "-setCalendar: copies the calendar");
-+    [cal setTimeZone: [NSTimeZone timeZoneWithName: @"Asia/Tokyo"]];
-+    PASS([[[c calendar] timeZone] isEqual: [NSTimeZone timeZoneWithName: @"UTC"]],
-+      "a calendar set in components is not changed with the original");
-+    PASS([cal copy] != cal, "-copy of a calendar is a new calendar");
-+    [cal setFirstWeekday: 3];
-+    PASS([AUTORELEASE([cal copy]) firstWeekday] == 3,
-+      "-copy keeps the first weekday");
-+
-+    RELEASE(cal);
-+  END_SET("NSCalendar identifiers")
 +  return 0;
 +}
 diff --git a/Tests/base/NSCalendar/nextDate.m b/Tests/base/NSCalendar/nextDate.m
