@@ -1,4 +1,4 @@
-From cf9c2fc0c642527261c315484e56d8545a8a3ea3 Mon Sep 17 00:00:00 2001
+From 66347ef4c321d3866898dec95eb4bdf079aa6ccb Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Tue, 20 Oct 2026 12:15:15 +0500
 Subject: [PATCH] NSCalendar: implement the 10.9 API
@@ -97,18 +97,16 @@ NSCalendarUnitDayOfYear.
 
 Patch done with help of AI.
 ---
- Headers/Foundation/NSCalendar.h        |  177 +++-
- Source/NSCalendar.m                    |  960 +++++++++++++++++++-
- Tests/base/NSCalendar/dateComponents.m |  154 ++++
- Tests/base/NSCalendar/features-10-9.m  |  555 ++++++++++++
- Tests/base/NSCalendar/nextDate.m       | 1123 ++++++++++++++++++++++++
- 5 files changed, 2965 insertions(+), 4 deletions(-)
- create mode 100644 Tests/base/NSCalendar/dateComponents.m
+ Headers/Foundation/NSCalendar.h       |  176 +++-
+ Source/NSCalendar.m                   |  885 ++++++++++++++++++-
+ Tests/base/NSCalendar/features-10-9.m |  555 ++++++++++++
+ Tests/base/NSCalendar/nextDate.m      | 1123 +++++++++++++++++++++++++
+ 4 files changed, 2734 insertions(+), 5 deletions(-)
  create mode 100644 Tests/base/NSCalendar/features-10-9.m
  create mode 100644 Tests/base/NSCalendar/nextDate.m
 
 diff --git a/Headers/Foundation/NSCalendar.h b/Headers/Foundation/NSCalendar.h
-index 05c459977..614e25fbf 100644
+index bf6566849..614e25fbf 100644
 --- a/Headers/Foundation/NSCalendar.h
 +++ b/Headers/Foundation/NSCalendar.h
 @@ -30,6 +30,7 @@
@@ -127,15 +125,7 @@ index 05c459977..614e25fbf 100644
  #if OS_API_VERSION(MAC_OS_X_VERSION_10_9, GS_API_LATEST)
  typedef NSUInteger NSCalendarOptions;
  enum
-@@ -235,6 +235,7 @@ GS_EXPORT_CLASS
- #endif
- 
- #if OS_API_VERSION(MAC_OS_X_VERSION_10_8, GS_API_LATEST)
-+- (BOOL) isLeapMonth;
- - (BOOL) leapMonth;
- - (void) setLeapMonth: (BOOL)v;
- #endif
-@@ -250,6 +251,10 @@ GS_EXPORT_CLASS
+@@ -251,6 +251,10 @@ GS_EXPORT_CLASS
  
  
  
@@ -146,7 +136,7 @@ index 05c459977..614e25fbf 100644
  GS_EXPORT_CLASS
  @interface NSCalendar : NSObject <NSCoding, NSCopying>
  {
-@@ -359,6 +364,11 @@ GS_EXPORT_CLASS
+@@ -360,6 +364,11 @@ GS_EXPORT_CLASS
  /**
   * Returns the minimum range of unit.
   */
@@ -158,7 +148,7 @@ index 05c459977..614e25fbf 100644
  - (NSRange) minimumRangeofUnit: (NSCalendarUnit)unit;
  
  /**
-@@ -423,6 +433,171 @@ yearForWeekOfYear: (NSInteger *)yearValuePointer
+@@ -424,6 +433,171 @@ yearForWeekOfYear: (NSInteger *)yearValuePointer
   */
  - (NSInteger) component: (NSCalendarUnit)unit 
                 fromDate: (NSDate *)date;
@@ -331,7 +321,7 @@ index 05c459977..614e25fbf 100644
  
  @end
 diff --git a/Source/NSCalendar.m b/Source/NSCalendar.m
-index c13b6cb8e..db74a9c0d 100644
+index 007bf48af..db74a9c0d 100644
 --- a/Source/NSCalendar.m
 +++ b/Source/NSCalendar.m
 @@ -22,6 +22,7 @@
@@ -351,15 +341,7 @@ index c13b6cb8e..db74a9c0d 100644
  static inline UDate
  _udate(NSDate *date)
  {
-@@ -197,6 +200,7 @@ - (void) _setLocaleIdentifier: (NSString*)identifier;
-   if (unitFlags & NSCalendarUnitMonth)
-     {
-       [comps setMonth: ucal_get(cal, UCAL_MONTH, &err) + 1];
-+      [comps setLeapMonth: ucal_get(cal, UCAL_IS_LEAP_MONTH, &err) != 0];
-     }
-   if (unitFlags & NSCalendarUnitDay)
-     {
-@@ -259,7 +263,7 @@ - (void) _setLocaleIdentifier: (NSString*)identifier;
+@@ -260,7 +263,7 @@ - (void) _setLocaleIdentifier: (NSString*)identifier;
    return AUTORELEASE(comps);
  }
  
@@ -368,7 +350,7 @@ index c13b6cb8e..db74a9c0d 100644
  typedef struct {
    int32_t	jd;
    int32_t	era;
-@@ -348,6 +352,384 @@ - (void) _setLocaleIdentifier: (NSString*)identifier;
+@@ -349,6 +352,384 @@ - (void) _setLocaleIdentifier: (NSString*)identifier;
      UCAL_WALLTIME_LAST, UCAL_WALLTIME_FIRST, NULL);
  }
  
@@ -753,18 +735,7 @@ index c13b6cb8e..db74a9c0d 100644
  /* The first day of the unit containing d, and the first day after it. */
  static BOOL
  _unitDays(UCalendar *cal, NSCalendarUnit unit, const GSDay *d,
-@@ -1024,6 +1406,10 @@ - (NSDate*) dateFromComponents: (NSDateComponents*) comps
-     {
-       ucal_set (cal, UCAL_YEAR_WOY, (int32_t)amount);
-     }
-+  if ([comps leapMonth])
-+    {
-+      ucal_set (cal, UCAL_IS_LEAP_MONTH, 1);
-+    }
- 
-   udate = ucal_getMillis(cal, &err);
-   ucal_close(cal);
-@@ -1126,6 +1512,11 @@ - (NSRange) maximumRangeOfUnit: (NSCalendarUnit) unit
+@@ -1131,6 +1512,11 @@ - (NSRange) maximumRangeOfUnit: (NSCalendarUnit) unit
  }
  
  - (NSRange) minimumRangeofUnit: (NSCalendarUnit) unit
@@ -776,7 +747,7 @@ index c13b6cb8e..db74a9c0d 100644
  {
    NSRange result = NSMakeRange (0, 0);
  #if GS_USE_ICU == 1
-@@ -1380,6 +1771,495 @@ - (BOOL) isEqual: (id) obj
+@@ -1385,6 +1771,495 @@ - (BOOL) isEqual: (id) obj
  #endif
  }
  
@@ -1272,272 +1243,22 @@ index c13b6cb8e..db74a9c0d 100644
  - (void) getEra: (NSInteger*)eraValuePointer
             year: (NSInteger*)yearValuePointer
            month: (NSInteger*)monthValuePointer
-@@ -1646,6 +2526,11 @@ - (NSInteger) yearForWeekOfYear
-   return my->yearForWeekOfYear;
- }
- 
-+- (BOOL) isLeapMonth
-+{
-+  return my->leapMonth;
-+}
-+
- - (BOOL) leapMonth
- {
-   return my->leapMonth;
-@@ -1770,7 +2655,43 @@ - (BOOL) isValidDate
- 
- - (BOOL) isValidDateInCalendar: (NSCalendar*) calendar
- {
--  return [calendar dateFromComponents: self] != nil;
-+  NSCalendarUnit	units = NSCalendarUnitEra | NSCalendarUnitYear
-+    | NSCalendarUnitMonth | NSCalendarUnitDay | NSCalendarUnitHour
-+    | NSCalendarUnitMinute | NSCalendarUnitSecond | NSCalendarUnitWeekday
-+    | NSCalendarUnitWeekdayOrdinal | NSCalendarUnitQuarter
-+    | NSCalendarUnitWeekOfMonth | NSCalendarUnitWeekOfYear
-+    | NSCalendarUnitYearForWeekOfYear;
-+  NSDateComponents	*found;
-+  NSDate		*date;
-+  NSCalendarUnit	u;
-+
-+  if (my->nanosecond != NSDateComponentUndefined
-+    && (my->nanosecond < 0 || my->nanosecond >= 1000000000))
-+    {
-+      return NO;
-+    }
-+  date = [calendar dateFromComponents: self];
-+  if (date == nil)
-+    {
-+      return NO;
-+    }
-+  if (my->tz != nil)
-+    {
+@@ -1802,10 +2677,12 @@ - (BOOL) isValidDateInCalendar: (NSCalendar*) calendar
+     }
+   if (my->tz != nil)
+     {
+-      calendar = AUTORELEASE([calendar copy]);
+-      [calendar setTimeZone: my->tz];
 +      found = [calendar componentsInTimeZone: my->tz fromDate: date];
 +    }
 +  else
 +    {
 +      found = [calendar components: units fromDate: date];
-+    }
-+  for (u = 1; u <= units; u <<= 1)
-+    {
-+      if ((units & u) && [self valueForComponent: u] != NSDateComponentUndefined
-+        && [self valueForComponent: u] != [found valueForComponent: u])
-+        {
-+          return NO;
-+        }
-+    }
-+  return my->leapMonth == [found leapMonth];
- }
- 
- - (NSInteger) valueForComponent: (NSCalendarUnit) unit
-@@ -1792,7 +2713,7 @@ - (NSInteger) valueForComponent: (NSCalendarUnit) unit
-       case NSWeekCalendarUnit: return my->week;
-       case NSCalendarUnitYearForWeekOfYear: return my->yearForWeekOfYear;
-       case NSCalendarUnitNanosecond: return my->nanosecond;
--      default: return 0;
-+      default: return NSDateComponentUndefined;
      }
- }
- 
-@@ -1851,6 +2772,39 @@ - (void) setValue: (NSInteger) value
-     }
- }
- 
-+- (NSUInteger) hash
-+{
-+  return (NSUInteger)(my->year * 372 + my->month * 31 + my->day)
-+    ^ (NSUInteger)((my->hour * 60 + my->minute) * 60 + my->second)
-+    ^ (NSUInteger)my->nanosecond ^ (NSUInteger)my->weekday;
-+}
-+
-+- (BOOL) isEqual: (id)other
-+{
-+  DateComp	*o;
-+
-+  if (other == self)
-+    {
-+      return YES;
-+    }
-+  if ([other isKindOfClass: [NSDateComponents class]] == NO)
-+    {
-+      return NO;
-+    }
-+  o = (DateComp*)((NSDateComponents*)other)->_NSDateComponentsInternal;
-+  return my->era == o->era && my->year == o->year && my->month == o->month
-+    && my->day == o->day && my->hour == o->hour && my->minute == o->minute
-+    && my->second == o->second && my->nanosecond == o->nanosecond
-+    && my->week == o->week && my->weekday == o->weekday
-+    && my->weekdayOrdinal == o->weekdayOrdinal && my->quarter == o->quarter
-+    && my->weekOfMonth == o->weekOfMonth
-+    && my->yearForWeekOfYear == o->yearForWeekOfYear
-+    && my->leapMonth == o->leapMonth
-+    && (my->cal == o->cal
-+      || (my->cal != nil && o->cal != nil && [my->cal isEqual: o->cal]))
-+    && (my->tz == o->tz || [my->tz isEqual: o->tz]);
-+}
-+
- - (id) copyWithZone: (NSZone*)zone
- {
-   NSDateComponents  *c = [[NSDateComponents allocWithZone: zone] init];
-diff --git a/Tests/base/NSCalendar/dateComponents.m b/Tests/base/NSCalendar/dateComponents.m
-new file mode 100644
-index 000000000..3a80bfefc
---- /dev/null
-+++ b/Tests/base/NSCalendar/dateComponents.m
-@@ -0,0 +1,154 @@
-+/*
-+ * dateComponents.m - the validity and equality of date components.
-+ *
-+ * Every expected value is what macOS 15 returns for the same call, with the
-+ * same calendar (Gregorian, first weekday Sunday, one day in the first
-+ * week) and time zone.  New York skipped 02:00-03:00 on
-+ * 2024-03-10.
-+ */
-+#import <Foundation/Foundation.h>
-+#import "Testing.h"
-+
-+#if	defined(GS_USE_ICU)
-+#define	NSCALENDAR_SUPPORTED	GS_USE_ICU
-+#else
-+#define	NSCALENDAR_SUPPORTED	1 /* Assume Apple support */
-+#endif
-+
-+#define	X	NSDateComponentUndefined
-+#define	NONE	(-1.0e300)
-+
-+static NSCalendar	*cal = nil;
-+
-+static void
-+setup(NSString *zone, NSString *locale)
-+{
-+  RELEASE(cal);
-+  cal = [[NSCalendar alloc]
-+    initWithCalendarIdentifier: NSCalendarIdentifierGregorian];
-+  [cal setLocale: AUTORELEASE([[NSLocale alloc]
-+    initWithLocaleIdentifier: locale])];
-+  [cal setTimeZone: [NSTimeZone timeZoneWithName: zone]];
-+  [cal setFirstWeekday: 1];
-+  [cal setMinimumDaysInFirstWeek: 1];
-+}
-+
-+static NSDate *
-+D(NSTimeInterval t)
-+{
-+  return [NSDate dateWithTimeIntervalSince1970: t];
-+}
-+
-+static BOOL
-+is(NSDate *date, NSTimeInterval t)
-+{
-+  if (t == NONE)
-+    {
-+      return date == nil;
-+    }
-+  return date != nil && [date timeIntervalSince1970] == t;
-+}
-+
-+static NSDateComponents *
-+YMD(NSInteger y, NSInteger mo, NSInteger d, NSInteger h, NSInteger mi,
-+  NSInteger s)
-+{
-+  NSDateComponents	*c = AUTORELEASE([NSDateComponents new]);
-+
-+  [c setYear: y];
-+  [c setMonth: mo];
-+  [c setDay: d];
-+  [c setHour: h];
-+  [c setMinute: mi];
-+  [c setSecond: s];
-+  return c;
-+}
-+
-+int main()
-+{
-+  START_SET("NSCalendar date components")
-+    NSDateComponents	*c;
-+
-+    if (!NSCALENDAR_SUPPORTED)
-+      SKIP("NSCalendar not supported\nThe ICU library was not available when GNUstep-base was built")
-+
-+
-+    setup(@"UTC", @"en_US");
-+    c = YMD(2024, 2, 30, X, X, X);
-+    PASS(![c isValidDate], "-isValidDate without a calendar");
-+    PASS(![c isValidDateInCalendar: cal], "-isValidDateInCalendar: 30 February");
-+    [c setCalendar: cal];
-+    PASS(![c isValidDate], "-isValidDate 30 February");
-+    PASS(is([c date], 1709251200.0), "-date of 30 February is 1 March");
-+    PASS([YMD(2024, 2, 29, X, X, X) isValidDateInCalendar: cal],
-+      "-isValidDateInCalendar: 29 February 2024");
-+    PASS(![YMD(2023, 2, 29, X, X, X) isValidDateInCalendar: cal],
-+      "-isValidDateInCalendar: 29 February 2023");
-+    PASS(![YMD(2024, 1, 1, 24, 0, 0) isValidDateInCalendar: cal],
-+      "-isValidDateInCalendar: 24:00");
-+    PASS(![YMD(2024, 1, 1, 23, 60, 0) isValidDateInCalendar: cal],
-+      "-isValidDateInCalendar: 23:60");
-+    PASS(![YMD(X, 13, X, X, X, X) isValidDateInCalendar: cal],
-+      "-isValidDateInCalendar: month 13");
-+    PASS([YMD(X, 12, X, X, X, X) isValidDateInCalendar: cal],
-+      "-isValidDateInCalendar: month 12");
-+    PASS([YMD(X, X, 31, X, X, X) isValidDateInCalendar: cal],
-+      "-isValidDateInCalendar: day 31");
-+    PASS(![YMD(X, 2, 31, X, X, X) isValidDateInCalendar: cal],
-+      "-isValidDateInCalendar: 31 February");
-+    PASS([YMD(X, X, X, X, X, X) isValidDateInCalendar: cal],
-+      "-isValidDateInCalendar: no components");
-+    c = YMD(2024, 1, 1, X, X, X);
-+    [c setWeekday: 2];
-+    PASS([c isValidDateInCalendar: cal],
-+      "-isValidDateInCalendar: 1 January 2024 is a Monday");
-+    [c setWeekday: 3];
-+    PASS(![c isValidDateInCalendar: cal],
-+      "-isValidDateInCalendar: 1 January 2024 is not a Tuesday");
-+    c = YMD(2024, 1, 1, X, X, X);
-+    [c setNanosecond: 999999999];
-+    PASS([c isValidDateInCalendar: cal],
-+      "-isValidDateInCalendar: nanosecond 999999999");
-+    [c setNanosecond: 1000000000];
-+    PASS(![c isValidDateInCalendar: cal],
-+      "-isValidDateInCalendar: nanosecond 1000000000");
-+    c = YMD(2024, 3, 10, 2, 30, 0);
-+    [c setTimeZone: [NSTimeZone timeZoneWithName: @"America/New_York"]];
-+    PASS(![c isValidDateInCalendar: cal],
-+      "-isValidDateInCalendar: a time skipped in the components' time zone");
-+    c = YMD(2024, 1, 1, X, X, X);
-+    [c setQuarter: 2];
-+    PASS(![c isValidDateInCalendar: cal],
-+      "-isValidDateInCalendar: a quarter the date is not in");
-+
-+    c = YMD(X, X, X, X, X, X);
-+    PASS([c valueForComponent: NSCalendarUnitDay] == X,
-+      "-valueForComponent: a unit not set");
-+    PASS([c valueForComponent: NSCalendarUnitCalendar] == X,
-+      "-valueForComponent: the calendar unit");
-+    PASS([c valueForComponent: NSCalendarUnitDay | NSCalendarUnitMonth] == X,
-+      "-valueForComponent: two units");
-+    [c setValue: 5 forComponent: NSCalendarUnitDay | NSCalendarUnitMonth];
-+    PASS([c day] == X && [c month] == X,
-+      "-setValue:forComponent: two units sets nothing");
-+    [c setValue: 7 forComponent: NSCalendarUnitWeekOfYear];
-+    PASS([c weekOfYear] == 7, "-setValue:forComponent: week of year");
-+
-+    c = YMD(2024, 1, 1, 10, X, X);
-+    [c setCalendar: cal];
-+    [c setTimeZone: [NSTimeZone timeZoneWithName: @"Asia/Tokyo"]];
-+    PASS(is([c date], 1704070800.0), "-date uses the components' time zone");
-+    PASS([YMD(2024, 1, 1, 10, X, X) date] == nil, "-date without a calendar");
-+    PASS_EQUAL(YMD(2024, 1, 1, 10, X, X), YMD(2024, 1, 1, 10, X, X),
-+      "-isEqual: the same components");
-+    PASS(![YMD(2024, 1, 1, 10, X, X) isEqual: YMD(2024, 1, 1, 11, X, X)],
-+      "-isEqual: different components");
-+    PASS([YMD(2024, 1, 1, 10, X, X) hash] == [YMD(2024, 1, 1, 10, X, X) hash],
-+      "-hash of equal components");
-+    c = [cal components: NSCalendarUnitMonth fromDate: D(1710513930.0)];
-+    PASS([c isLeapMonth] == NO, "-isLeapMonth");
-+
-+    RELEASE(cal);
-+  END_SET("NSCalendar date components")
-+  return 0;
-+}
+-  found = [calendar components: units fromDate: date];
+   for (u = 1; u <= units; u <<= 1)
+     {
+       if ((units & u) && [self valueForComponent: u] != NSDateComponentUndefined
 diff --git a/Tests/base/NSCalendar/features-10-9.m b/Tests/base/NSCalendar/features-10-9.m
 new file mode 100644
 index 000000000..6e00a780d
