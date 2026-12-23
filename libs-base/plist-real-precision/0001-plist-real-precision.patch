@@ -1,6 +1,6 @@
-From c46a5ca8212fce6e86bab74730bd721adcf8b9ba Mon Sep 17 00:00:00 2001
+From eba77eb93352734b0bd89e2b33e23dcd61291155 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
-Date: Thu, 17 Dec 2026 13:41:10 +0000
+Date: Wed, 23 Dec 2026 21:04:19 +0500
 Subject: [PATCH] NSPropertyList: write a real with the digits that bring it
  back
 
@@ -17,17 +17,17 @@ significant digits, which always round-trip: 0.1 is written
 as its own -stringValue, which is exact; so are NaN and the infinities.
 
 NSPropertyList/realPrecision.m fails 9 of its 17 checks without the
-change and passes with it.
+change and passes with it, as do the other NSPropertyList tests.
 
 Patch done with help of AI.
 ---
- Source/NSPropertyList.m                   | 20 ++++++-
- Tests/base/NSPropertyList/realPrecision.m | 63 +++++++++++++++++++++++
- 2 files changed, 81 insertions(+), 2 deletions(-)
+ Source/NSPropertyList.m                   | 18 ++++++-
+ Tests/base/NSPropertyList/realPrecision.m | 61 +++++++++++++++++++++++
+ 2 files changed, 77 insertions(+), 2 deletions(-)
  create mode 100644 Tests/base/NSPropertyList/realPrecision.m
 
 diff --git a/Source/NSPropertyList.m b/Source/NSPropertyList.m
-index 735ac98..433c153 100644
+index 735ac98d2..44fb550e9 100644
 --- a/Source/NSPropertyList.m
 +++ b/Source/NSPropertyList.m
 @@ -23,6 +23,7 @@
@@ -46,12 +46,10 @@ index 735ac98..433c153 100644
  #import "Foundation/NSDictionary.h"
  #import "Foundation/NSEnumerator.h"
  #import "Foundation/NSError.h"
-@@ -1939,6 +1941,20 @@ static const char	*indentStrings[] = {
+@@ -1939,6 +1941,18 @@ static id parsePlItem(pldata* pld) NS_RETURNS_RETAINED
    "\t\t\t\t\t\t"
  };
  
-+/* The text of a real number, as many digits as bring back the same
-+ * double (DBL_DIG + 2, as Apple writes it). */
 +static NSString *
 +RealString(NSNumber *obj)
 +{
@@ -67,7 +65,7 @@ index 735ac98..433c153 100644
  /**
   * obj is the object to be written out<br />
   * loc is the locale for formatting (or nil to indicate no formatting)<br />
-@@ -2031,14 +2047,14 @@ OAppend(id obj, NSDictionary *loc, unsigned lev, unsigned step,
+@@ -2031,14 +2045,14 @@ static id parsePlItem(pldata* pld) NS_RETURNS_RETAINED
  	  if (x == NSPropertyListXMLFormat_v1_0)
  	    {
  	      [dest appendBytes: "<real>" length: 6];
@@ -86,14 +84,12 @@ index 735ac98..433c153 100644
  	  else
 diff --git a/Tests/base/NSPropertyList/realPrecision.m b/Tests/base/NSPropertyList/realPrecision.m
 new file mode 100644
-index 0000000..bd322d0
+index 000000000..4e063afad
 --- /dev/null
 +++ b/Tests/base/NSPropertyList/realPrecision.m
-@@ -0,0 +1,63 @@
+@@ -0,0 +1,61 @@
 +#import <Foundation/Foundation.h>
 +#import "Testing.h"
-+
-+/* A real written to a property list and read back is the same double. */
 +
 +static BOOL
 +roundTrips(double value, NSPropertyListFormat format)
@@ -154,5 +150,5 @@ index 0000000..bd322d0
 +  return 0;
 +}
 -- 
-2.43.0
+2.50.1 (Apple Git-155)
 
