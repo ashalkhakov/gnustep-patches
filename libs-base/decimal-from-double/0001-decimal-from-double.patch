@@ -1,6 +1,6 @@
-From 7cce6a7bb6496df2f8eaecee35db3d3c2a1ca347 Mon Sep 17 00:00:00 2001
+From f795283974a3167136010dbfe6d4b9807c0e010f Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
-Date: Thu, 17 Dec 2026 13:56:51 +0000
+Date: Wed, 23 Dec 2026 16:55:56 +0500
 Subject: [PATCH] NSDecimalNumber: a decimal made of a double keeps sixteen
  digits
 
@@ -14,21 +14,21 @@ a decimal: 123456.789 became 123457, and rounding it to cents gave
 A float keeps %g: macOS gives a float's exact binary expansion there,
 which is another change.
 
-NSDecimalNumber/fromDouble.m fails 4 of its 6 checks without the change
-and passes with it.
+NSDecimalNumber/fromDouble.m fails 4 of its 6 checks without the
+change and passes with it, as do the other NSDecimalNumber tests.
 
 Patch done with help of AI.
 ---
  Source/NSDecimalNumber.m                |  2 +-
- Tests/base/NSDecimalNumber/fromDouble.m | 35 +++++++++++++++++++++++++
- 2 files changed, 36 insertions(+), 1 deletion(-)
+ Tests/base/NSDecimalNumber/fromDouble.m | 32 +++++++++++++++++++++++++
+ 2 files changed, 33 insertions(+), 1 deletion(-)
  create mode 100644 Tests/base/NSDecimalNumber/fromDouble.m
 
 diff --git a/Source/NSDecimalNumber.m b/Source/NSDecimalNumber.m
-index d840232..a1634bb 100644
+index d84023228..a1634bb05 100644
 --- a/Source/NSDecimalNumber.m
 +++ b/Source/NSDecimalNumber.m
-@@ -402,7 +402,7 @@ static NSDecimalNumber *one;
+@@ -402,7 +402,7 @@ - (id) initWithBytes: (const void*)value objCType: (const char*)type
  		DESTROY(self);
  		return (v < 0.0) ? RETAIN(minNumber) : RETAIN(maxNumber);
  	      }
@@ -39,15 +39,12 @@ index d840232..a1634bb 100644
  	    RELEASE(s);
 diff --git a/Tests/base/NSDecimalNumber/fromDouble.m b/Tests/base/NSDecimalNumber/fromDouble.m
 new file mode 100644
-index 0000000..c2b4878
+index 000000000..734ad8253
 --- /dev/null
 +++ b/Tests/base/NSDecimalNumber/fromDouble.m
-@@ -0,0 +1,35 @@
+@@ -0,0 +1,32 @@
 +#import <Foundation/Foundation.h>
 +#import "Testing.h"
-+
-+/* A decimal number made of a double keeps its digits, as on macOS:
-+   sixteen significant digits. */
 +
 +int main(void)
 +{
@@ -79,5 +76,5 @@ index 0000000..c2b4878
 +  return 0;
 +}
 -- 
-2.43.0
+2.50.1 (Apple Git-155)
 
