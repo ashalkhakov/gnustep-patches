@@ -1,6 +1,6 @@
-From 7c6640efbb21f107554bd436c0055a266824d673 Mon Sep 17 00:00:00 2001
+From 5cd4a9c1b725c9e85c892acf45b8facb4b6442df Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
-Date: Fri, 18 Dec 2026 15:45:35 +0500
+Date: Wed, 23 Dec 2026 23:03:23 +0500
 Subject: [PATCH] XCScheme reads a scheme: what it builds, runs and tests
 
 An .xcscheme says what Xcode builds for running, which product it runs
@@ -38,20 +38,20 @@ schemes, and a workspace listing it.  With the old test of an element's
 name (any one ending in "Action"), four of its checks fail.
 run-buildtool-test-action.sh checks -scheme's targets and configuration.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Patch done with help of AI.
 ---
  .../xcshareddata/xcschemes/CalcApp.xcscheme   |  78 ++
  Tests/main.m                                  | 148 +++-
  Tests/run-buildtool-test-action.sh            |  10 +
- Tools/buildtool/ToolDelegate.m                |  73 +-
+ Tools/buildtool/ToolDelegate.m                |  71 +-
  XCode/GNUmakefile                             |   2 +
  XCode/PBXProject+Testing.h                    |   5 +-
  XCode/PBXProject+Testing.m                    | 263 +-----
  XCode/XCScheme.h                              | 233 ++++++
- XCode/XCScheme.m                              | 764 ++++++++++++++++++
+ XCode/XCScheme.m                              | 757 ++++++++++++++++++
  XCode/XCode.h                                 |   1 +
  libs-xcode.xcodeproj/project.pbxproj          |   8 +
- 11 files changed, 1327 insertions(+), 258 deletions(-)
+ 11 files changed, 1318 insertions(+), 258 deletions(-)
  create mode 100644 Tests/Fixtures/Xcode/unit-tests/Calc.xcodeproj/xcshareddata/xcschemes/CalcApp.xcscheme
  create mode 100644 XCode/XCScheme.h
  create mode 100644 XCode/XCScheme.m
@@ -349,7 +349,7 @@ index 9f18e22..cca30de 100755
  assert_status 0
  assert_contains "    TEST_HOST = $fixture/build/CalcApp/Products/CalcApp.app/CalcApp"
 diff --git a/Tools/buildtool/ToolDelegate.m b/Tools/buildtool/ToolDelegate.m
-index c528111..b4a25bc 100644
+index c528111..a541289 100644
 --- a/Tools/buildtool/ToolDelegate.m
 +++ b/Tools/buildtool/ToolDelegate.m
 @@ -34,6 +34,7 @@
@@ -360,12 +360,10 @@ index c528111..b4a25bc 100644
  
  #import "ToolDelegate.h"
  #import "ArgPair.h"
-@@ -274,6 +275,60 @@ - (BOOL) applyTargetName: (NSString *)targetName toProject: (PBXProject *)projec
-   return YES;
+@@ -290,6 +291,58 @@ - (void) applyConfigurationName: (NSString *)configurationName
+     }
  }
  
-+// -scheme: the targets the scheme builds for running, in its configuration
-+// unless -configuration names one; a name no scheme has is a target's.
 +- (BOOL) applySchemeName: (NSString *)schemeName
 +               toProject: (PBXProject *)project
 +        setConfiguration: (BOOL)setConfiguration
@@ -418,10 +416,10 @@ index c528111..b4a25bc 100644
 +  return YES;
 +}
 +
- - (void) applyConfigurationName: (NSString *)configurationName
-                      toProject: (PBXProject *)project
+ - (void) printString: (NSString *)string
  {
-@@ -575,11 +630,8 @@ - (BOOL) process
+   fputs ([string UTF8String], stdout);
+@@ -575,11 +628,8 @@ - (BOOL) process
                                         toProject: [container rootObject]];
                    }
  
@@ -434,7 +432,7 @@ index c528111..b4a25bc 100644
                  if (opt != nil && [args objectForKey: @"-alltargets"] == nil &&
                      [args objectForKey: @"-list"] == nil
                      && ![function isEqualToString: @"test"] &&
-@@ -590,6 +642,19 @@ - (BOOL) process
+@@ -590,6 +640,19 @@ - (BOOL) process
                      RELEASE (coder);
                      return NO;
                    }
@@ -1051,10 +1049,10 @@ index 0000000..c2448ca
 +#endif
 diff --git a/XCode/XCScheme.m b/XCode/XCScheme.m
 new file mode 100644
-index 0000000..9b637f0
+index 0000000..63c99ac
 --- /dev/null
 +++ b/XCode/XCScheme.m
-@@ -0,0 +1,764 @@
+@@ -0,0 +1,757 @@
 +/*
 +   Copyright (C) 2026 Free Software Foundation, Inc.
 +
@@ -1199,8 +1197,6 @@ index 0000000..9b637f0
 +
 +@end
 +
-+// The .xcscheme files of the project or workspace at path: the shared ones,
-+// then every user's.
 +static NSArray *
 +GSXCSchemeFiles (NSString *path)
 +{
@@ -1239,7 +1235,6 @@ index 0000000..9b637f0
 +  return files;
 +}
 +
-+// Adds the schemes in files to schemes, a name not already there.
 +static void
 +GSXCAddSchemes (NSMutableArray *schemes, NSArray *more)
 +{
@@ -1283,8 +1278,6 @@ index 0000000..9b637f0
 +  return schemes;
 +}
 +
-+// Whether name is one of a scheme's six actions (not a pre- or post-action's
-+// ExecutionAction).
 +static BOOL
 +GSXCIsSchemeAction (NSString *name)
 +{
@@ -1316,8 +1309,6 @@ index 0000000..9b637f0
 +                      @"com.apple.product-type.bundle.ui-testing"];
 +}
 +
-+// Whether test, a test target, tests target: it depends on it, or target
-+// hosts it.
 +static BOOL
 +GSXCTests (PBXTarget *test, PBXTarget *target, PBXProject *project)
 +{
