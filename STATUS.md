@@ -124,7 +124,6 @@ repository holds a copy of the patch, only this one.
 | `attribute-type-declared` | libs-gui | test | not sent yet | (none: Logbook's form host, with FreeCoreData, uses it from here) |
 | `open-panel-sheet` | plugins-themes-WinUXTheme | none (`openpanel-sheet.m` is the reproduction) | not sent yet | (none: every Windows app on the stack uses it from here) |
 | `plist-real-precision` | libs-base | test | not sent yet | (none: ORMKit for Cappuccino's oracle uses it from here) |
-| `decimal-from-double` | libs-base | test | [#996](https://github.com/gnustep/libs-base/pull/996) | (none: ORMKit's arithmetic on decimals and doubles uses it from here) |
 | `decimal-double-value` | libs-base | test | [#997](https://github.com/gnustep/libs-base/pull/997) | (none: ORMKit's arithmetic on decimals and doubles uses it from here) |
 | `decimal-divide-precision` | libs-base | test | not sent yet | (none: ORMKit's arithmetic on decimals uses it from here) |
 
@@ -200,6 +199,7 @@ repository holds a copy of the patch, only this one.
 | `constant-expression-copy` | libs-base | [#812](https://github.com/gnustep/libs-base/pull/812) | merged as a4453aaf9 (2026-10-09) |
 | `copied-attribute-doc-leak` | libs-base | [#973](https://github.com/gnustep/libs-base/pull/973) | merged as 52d5de005 (2026-12-17) |
 | `dateformatter-cell-behavior` | libs-base | [#813](https://github.com/gnustep/libs-base/pull/813) | merged as b7e4f0cc0 (2026-10-09) |
+| `decimal-from-double` | libs-base | [#996](https://github.com/gnustep/libs-base/pull/996) | merged as 52e2a0a82 (2026-12-23) |
 | `decimal-plain-notation` | libs-base | [#814](https://github.com/gnustep/libs-base/pull/814) | merged as 810b3e9e0 (2026-10-09) |
 | `expression-binary-coding` | libs-base | [#815](https://github.com/gnustep/libs-base/pull/815) | merged as e18f0be0b (2026-10-10) |
 | `expression-function-names` | libs-base | [#816](https://github.com/gnustep/libs-base/pull/816) | merged as da7c651be (2026-10-09) |
