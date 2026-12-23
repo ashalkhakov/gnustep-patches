@@ -50,7 +50,6 @@ repository holds a copy of the patch, only this one.
 | `splitview-set-position-did-resize` | libs-gui | test | not sent yet | (none: TopoText uses it from here) |
 | `tableview-bound-value-transform` | libs-gui | test | [#981](https://github.com/gnustep/libs-gui/pull/981) | (none: WorkflowKit uses it from here) |
 | `tableview-prototype-identifier` | libs-gui | test | [#1005](https://github.com/gnustep/libs-gui/pull/1005) | (none: UDCalc will use it from here) |
-| `xcscheme` | libs-xcode | test | [#33](https://github.com/gnustep/libs-xcode/pull/33) | (none: UDCode's schemes use it from here) |
 | `main-thread-gnu-source` | tools-xctest (danjboyd's fork) | build | [#84](https://github.com/danjboyd/tools-xctest/pull/84) | (none: the stack's xctest) |
 | `xctest-libraries-in-order` | tools-xctest (danjboyd's fork) | build | [#85](https://github.com/danjboyd/tools-xctest/pull/85) | (none: the stack's xctest) |
 | `host-debuggable` | tools-xctest (danjboyd's fork) | test | [#86](https://github.com/danjboyd/tools-xctest/pull/86) | (none: UDCode will use it from here) |
@@ -275,6 +274,7 @@ repository holds a copy of the patch, only this one.
 | `xib-date-picker` | libs-gui | [#984](https://github.com/gnustep/libs-gui/pull/984) | merged as fdc5cfe83 (2026-10-13) |
 | `buildtool-xcodebuild-settings` | libs-xcode | [#28](https://github.com/gnustep/libs-xcode/pull/28) | merged as 9ddd817 (2026-12-16) |
 | `pbxcoder-read-only` | libs-xcode | [#29](https://github.com/gnustep/libs-xcode/pull/29) | merged as bbdb20b (2026-12-23) |
+| `xcscheme` | libs-xcode | [#33](https://github.com/gnustep/libs-xcode/pull/33) | merged as 8bccf17 (2026-12-23) |
 | `keep-nib-textfield-bezel` | gershwin-eau-theme | [#62](https://github.com/gershwin-desktop/gershwin-eau-theme/pull/62) | merged by the maintainer as #64, fd3f97730 (2026-10-08) |
 | `nsalert-window-ownership` | gershwin-eau-theme | [#63](https://github.com/gershwin-desktop/gershwin-eau-theme/pull/63) | closed; `dev` fixed the same bug itself |
 
