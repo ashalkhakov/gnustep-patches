@@ -124,7 +124,7 @@ repository holds a copy of the patch, only this one.
 | `attribute-type-declared` | libs-gui | test | not sent yet | (none: Logbook's form host, with FreeCoreData, uses it from here) |
 | `open-panel-sheet` | plugins-themes-WinUXTheme | none (`openpanel-sheet.m` is the reproduction) | not sent yet | (none: every Windows app on the stack uses it from here) |
 | `decimal-double-value` | libs-base | test | [#997](https://github.com/gnustep/libs-base/pull/997) | (none: ORMKit's arithmetic on decimals and doubles uses it from here) |
-| `decimal-divide-precision` | libs-base | test | not sent yet | (none: ORMKit's arithmetic on decimals uses it from here) |
+| `decimal-divide-precision` | libs-base | test | [#999](https://github.com/gnustep/libs-base/pull/999) | (none: ORMKit's arithmetic on decimals uses it from here) |
 
 ## Sending
 
