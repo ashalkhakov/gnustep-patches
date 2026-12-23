@@ -1,12 +1,11 @@
-From d972ae8a4a6df1b37fb64f680d82b9bd5488bda1 Mon Sep 17 00:00:00 2001
+From cdcea81ba0b362a30036a72396afba825f605c2a Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
-Date: Thu, 17 Dec 2026 16:57:57 +0000
+Date: Wed, 23 Dec 2026 22:22:24 +0500
 Subject: [PATCH] NSDecimalNumber: a quotient that does not end keeps
  NSDecimalMaxDigit digits
 
-Without GMP, NSDecimalDivide() gave 1 / 3 as 0.333... with 35 threes,
-where macOS gives 38.  The long division in GSSimpleDivide() lost three
-digits:
+NSDecimalDivide() gave 1 / 3 as 0.333... with 35 threes, where macOS
+gives 38.  The long division in GSSimpleDivide() lost three digits:
 
 - it stopped at NSDecimalMaxDigit - 1 digits, not NSDecimalMaxDigit;
 - the zero it borrowed before the first digit (the 0 of 0.333...) took
@@ -32,21 +31,25 @@ keeps a 39th digit that NSDecimalMaxDigit does not allow.  In 722,
 macOS cuts off sooner.  With small operands (1 / 3, 2 / 3, 1 / 7,
 100 / 7) the answers are the same.
 
-The GMP implementation of GSSimpleDivide() is not changed.
+The GMP implementation of GSSimpleDivide() is not changed; it is
+compiled only when USE_GMP is set, and GSConfig.h sets it to 0.
 
-The test is Tests/base/NSDecimalNumber/divide_precision.m, with each
-value taken from macOS.
+NSDecimalNumber/divide_precision.m holds values taken from macOS.  It
+fails 7 of its 13 checks without the change and passes with it, as do
+the other NSDecimalNumber tests.
+
+Patch done with help of AI.
 ---
- Source/NSDecimal.m                            | 16 +++--
- Tests/base/NSDecimalNumber/divide_precision.m | 58 +++++++++++++++++++
- 2 files changed, 68 insertions(+), 6 deletions(-)
+ Source/NSDecimal.m                            | 16 +++---
+ Tests/base/NSDecimalNumber/divide_precision.m | 53 +++++++++++++++++++
+ 2 files changed, 63 insertions(+), 6 deletions(-)
  create mode 100644 Tests/base/NSDecimalNumber/divide_precision.m
 
 diff --git a/Source/NSDecimal.m b/Source/NSDecimal.m
-index de98fdf..dca67b2 100644
+index de98fdf53..dca67b289 100644
 --- a/Source/NSDecimal.m
 +++ b/Source/NSDecimal.m
-@@ -1628,11 +1628,11 @@ GSSimpleDivide(NSDecimal *result, const NSDecimal *l, const NSDecimal *r,
+@@ -1628,11 +1628,11 @@ static void DecimalToCharvec(const NSDecimal *n, GSDecimal *m)
    k = 0;
    used = 0;
  
@@ -60,7 +63,7 @@ index de98fdf..dca67b2 100644
  	    break;
  	  if (n1.exponent)
  	    {
-@@ -1659,7 +1659,7 @@ GSSimpleDivide(NSDecimal *result, const NSDecimal *l, const NSDecimal *r,
+@@ -1659,7 +1659,7 @@ static void DecimalToCharvec(const NSDecimal *n, GSDecimal *m)
  		  if (-128 == result->exponent)
  		    {
  		      // use this as an end flag
@@ -69,7 +72,7 @@ index de98fdf..dca67b2 100644
  		      break;
  		    }
  		  // Borrow one digit
-@@ -1667,13 +1667,17 @@ GSSimpleDivide(NSDecimal *result, const NSDecimal *l, const NSDecimal *r,
+@@ -1667,13 +1667,17 @@ static void DecimalToCharvec(const NSDecimal *n, GSDecimal *m)
  		  n1.length++;
  		  result->exponent--;
  		}
@@ -92,15 +95,10 @@ index de98fdf..dca67b2 100644
  	  break;
 diff --git a/Tests/base/NSDecimalNumber/divide_precision.m b/Tests/base/NSDecimalNumber/divide_precision.m
 new file mode 100644
-index 0000000..f453b9c
+index 000000000..c7e5d1a84
 --- /dev/null
 +++ b/Tests/base/NSDecimalNumber/divide_precision.m
-@@ -0,0 +1,58 @@
-+/*
-+ * divide_precision.m - a quotient that does not end keeps NSDecimalMaxDigit
-+ * digits, cut off as macOS cuts it.
-+ */
-+
+@@ -0,0 +1,53 @@
 +#import <Foundation/Foundation.h>
 +#import "ObjectTesting.h"
 +
@@ -155,5 +153,5 @@ index 0000000..f453b9c
 +  return 0;
 +}
 -- 
-2.43.0
+2.50.1 (Apple Git-155)
 

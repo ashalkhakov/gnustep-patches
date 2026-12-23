@@ -50,8 +50,6 @@ repository holds a copy of the patch, only this one.
 | `splitview-set-position-did-resize` | libs-gui | test | not sent yet | (none: TopoText uses it from here) |
 | `tableview-bound-value-transform` | libs-gui | test | [#981](https://github.com/gnustep/libs-gui/pull/981) | (none: WorkflowKit uses it from here) |
 | `tableview-prototype-identifier` | libs-gui | test | [#1005](https://github.com/gnustep/libs-gui/pull/1005) | (none: UDCalc will use it from here) |
-| `pbxcoder-read-only` | libs-xcode | test | [#29](https://github.com/gnustep/libs-xcode/pull/29) | (none: UDCode will use it from here) |
-| `xcscheme` | libs-xcode | test | not sent yet | (none: UDCode's schemes use it from here) |
 | `main-thread-gnu-source` | tools-xctest (danjboyd's fork) | build | [#84](https://github.com/danjboyd/tools-xctest/pull/84) | (none: the stack's xctest) |
 | `xctest-libraries-in-order` | tools-xctest (danjboyd's fork) | build | [#85](https://github.com/danjboyd/tools-xctest/pull/85) | (none: the stack's xctest) |
 | `host-debuggable` | tools-xctest (danjboyd's fork) | test | [#86](https://github.com/danjboyd/tools-xctest/pull/86) | (none: UDCode will use it from here) |
@@ -123,10 +121,8 @@ repository holds a copy of the patch, only this one.
 | `popup-menu-items` | libs-gui | test | not sent yet | (none: every app with a bound pop-up from a nib uses it from here) |
 | `attribute-type-declared` | libs-gui | test | not sent yet | (none: Logbook's form host, with FreeCoreData, uses it from here) |
 | `open-panel-sheet` | plugins-themes-WinUXTheme | none (`openpanel-sheet.m` is the reproduction) | not sent yet | (none: every Windows app on the stack uses it from here) |
-| `plist-real-precision` | libs-base | test | not sent yet | (none: ORMKit for Cappuccino's oracle uses it from here) |
-| `decimal-from-double` | libs-base | test | not sent yet | (none: ORMKit's arithmetic on decimals and doubles uses it from here) |
-| `decimal-double-value` | libs-base | test | not sent yet | (none: ORMKit's arithmetic on decimals and doubles uses it from here) |
-| `decimal-divide-precision` | libs-base | test | not sent yet | (none: ORMKit's arithmetic on decimals uses it from here) |
+| `decimal-double-value` | libs-base | test | [#997](https://github.com/gnustep/libs-base/pull/997) | (none: ORMKit's arithmetic on decimals and doubles uses it from here) |
+| `decimal-divide-precision` | libs-base | test | [#999](https://github.com/gnustep/libs-base/pull/999) | (none: ORMKit's arithmetic on decimals uses it from here) |
 
 ## Sending
 
@@ -200,6 +196,7 @@ repository holds a copy of the patch, only this one.
 | `constant-expression-copy` | libs-base | [#812](https://github.com/gnustep/libs-base/pull/812) | merged as a4453aaf9 (2026-10-09) |
 | `copied-attribute-doc-leak` | libs-base | [#973](https://github.com/gnustep/libs-base/pull/973) | merged as 52d5de005 (2026-12-17) |
 | `dateformatter-cell-behavior` | libs-base | [#813](https://github.com/gnustep/libs-base/pull/813) | merged as b7e4f0cc0 (2026-10-09) |
+| `decimal-from-double` | libs-base | [#996](https://github.com/gnustep/libs-base/pull/996) | merged as 52e2a0a82 (2026-12-23) |
 | `decimal-plain-notation` | libs-base | [#814](https://github.com/gnustep/libs-base/pull/814) | merged as 810b3e9e0 (2026-10-09) |
 | `expression-binary-coding` | libs-base | [#815](https://github.com/gnustep/libs-base/pull/815) | merged as e18f0be0b (2026-10-10) |
 | `expression-function-names` | libs-base | [#816](https://github.com/gnustep/libs-base/pull/816) | merged as da7c651be (2026-10-09) |
@@ -228,6 +225,7 @@ repository holds a copy of the patch, only this one.
 | `nsxmlnode-string-value-escaping` | libs-base | [#825](https://github.com/gnustep/libs-base/pull/825) | merged as b51b6703e (2026-10-09) |
 | `numberformatter-parse-decimal` | libs-base | [#944](https://github.com/gnustep/libs-base/pull/944) | merged as 6f7292c0f (2026-12-14) |
 | `plist-read-binary` | libs-base | [#847](https://github.com/gnustep/libs-base/pull/847) | merged as fbfc2da33 (2026-10-13) |
+| `plist-real-precision` | libs-base | [#998](https://github.com/gnustep/libs-base/pull/998) | merged as 26b152c3d (2026-12-23) |
 | `predicate-aggregate-of-nil` | libs-base | [#939](https://github.com/gnustep/libs-base/pull/939) | merged as db07043af (2026-12-12) |
 | `predicate-equality-options` | libs-base | [#826](https://github.com/gnustep/libs-base/pull/826) | merged as 441eabed5 (2026-10-09) |
 | `predicate-format-expression-arguments` | libs-base | [#844](https://github.com/gnustep/libs-base/pull/844) | merged as 78a1bb235 (2026-10-14) |
@@ -275,6 +273,8 @@ repository holds a copy of the patch, only this one.
 | `tracking-walk-retains-subviews` | libs-gui | [#983](https://github.com/gnustep/libs-gui/pull/983) | merged as a8bdf7400 (2026-10-11) |
 | `xib-date-picker` | libs-gui | [#984](https://github.com/gnustep/libs-gui/pull/984) | merged as fdc5cfe83 (2026-10-13) |
 | `buildtool-xcodebuild-settings` | libs-xcode | [#28](https://github.com/gnustep/libs-xcode/pull/28) | merged as 9ddd817 (2026-12-16) |
+| `pbxcoder-read-only` | libs-xcode | [#29](https://github.com/gnustep/libs-xcode/pull/29) | merged as bbdb20b (2026-12-23) |
+| `xcscheme` | libs-xcode | [#33](https://github.com/gnustep/libs-xcode/pull/33) | merged as 8bccf17 (2026-12-23) |
 | `keep-nib-textfield-bezel` | gershwin-eau-theme | [#62](https://github.com/gershwin-desktop/gershwin-eau-theme/pull/62) | merged by the maintainer as #64, fd3f97730 (2026-10-08) |
 | `nsalert-window-ownership` | gershwin-eau-theme | [#63](https://github.com/gershwin-desktop/gershwin-eau-theme/pull/63) | closed; `dev` fixed the same bug itself |
 
