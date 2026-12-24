@@ -12,7 +12,7 @@ works.
 
 ## Carried
 
-110 fixes.  "Used by" names who needs it; "(none: …)" means no other
+109 fixes.  "Used by" names who needs it; "(none: …)" means no other
 repository holds a copy of the patch, only this one.
 
 | Fix | Project | Test | Pull request | Used by |
@@ -49,7 +49,6 @@ repository holds a copy of the patch, only this one.
 | `textview-attachment-double-click` | libs-gui | test | [#1004](https://github.com/gnustep/libs-gui/pull/1004) | (none: TopoText uses it from here) |
 | `splitview-set-position-did-resize` | libs-gui | test | not sent yet | (none: TopoText uses it from here) |
 | `tableview-bound-value-transform` | libs-gui | test | [#981](https://github.com/gnustep/libs-gui/pull/981) | (none: WorkflowKit uses it from here) |
-| `tableview-prototype-identifier` | libs-gui | test | [#1005](https://github.com/gnustep/libs-gui/pull/1005) | (none: UDCalc will use it from here) |
 | `main-thread-gnu-source` | tools-xctest (danjboyd's fork) | build | [#84](https://github.com/danjboyd/tools-xctest/pull/84) | (none: the stack's xctest) |
 | `xctest-libraries-in-order` | tools-xctest (danjboyd's fork) | build | [#85](https://github.com/danjboyd/tools-xctest/pull/85) | (none: the stack's xctest) |
 | `host-debuggable` | tools-xctest (danjboyd's fork) | test | [#86](https://github.com/danjboyd/tools-xctest/pull/86) | (none: UDCode will use it from here) |
@@ -270,6 +269,7 @@ repository holds a copy of the patch, only this one.
 | `gscstableau-removerow-use-after-free` | libs-gui | not sent | fixed upstream independently, 2db1f1802 |
 | `pdf-print-operation` | libs-gui | [#979](https://github.com/gnustep/libs-gui/pull/979) | merged as 2c1f6a241 (2026-10-09) |
 | `tableau-expression-lifetime-test` | libs-gui | [#980](https://github.com/gnustep/libs-gui/pull/980) | merged as 1615b4e4f (2026-10-09) |
+| `tableview-prototype-identifier` | libs-gui | [#1005](https://github.com/gnustep/libs-gui/pull/1005) | merged as c787eade8 (2026-12-24) |
 | `tracking-walk-retains-subviews` | libs-gui | [#983](https://github.com/gnustep/libs-gui/pull/983) | merged as a8bdf7400 (2026-10-11) |
 | `xib-date-picker` | libs-gui | [#984](https://github.com/gnustep/libs-gui/pull/984) | merged as fdc5cfe83 (2026-10-13) |
 | `buildtool-xcodebuild-settings` | libs-xcode | [#28](https://github.com/gnustep/libs-xcode/pull/28) | merged as 9ddd817 (2026-12-16) |

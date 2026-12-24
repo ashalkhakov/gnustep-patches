@@ -2,10 +2,10 @@
 
 Found in UDCalc (github.com/ashalkhakov/UDCalc): its RPN stack is a
 view-based NSTableView, `columnAutoresizingStyle="lastColumnOnly"`, in an
-autohiding scroll view. Once `tableview-prototype-identifier` let that nib
-load at all, the app crashed at launch under the default GNUstep theme with
-a stack of `-tile` / `-[NSClipView setFrame:]` / `-reflectScrolledClipView:`
-/ `-_autohideScrollers`. Logging each decision showed the table always 2
+autohiding scroll view. Once view-based table prototypes loaded from a xib
+(libs-gui #1005) let that nib load at all, the app crashed at launch under
+the default GNUstep theme with a stack of `-tile` / `-[NSClipView
+setFrame:]` / `-reflectScrolledClipView:` / `-_autohideScrollers`. Logging each decision showed the table always 2
 points wider than its clip view (548 in 546 without scrollers, 529 in 527
 with the vertical one) and the decision flipping between "both" and
 "neither" 5,688 times each before the stack ran out. Under Gershwin's Eau
