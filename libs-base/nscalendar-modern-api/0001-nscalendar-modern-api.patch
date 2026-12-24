@@ -1,95 +1,36 @@
-From 66347ef4c321d3866898dec95eb4bdf079aa6ccb Mon Sep 17 00:00:00 2001
+From a4039465f8b88ddcdafcf0ed9ae37871cf744fa2 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Tue, 20 Oct 2026 12:15:15 +0500
-Subject: [PATCH] NSCalendar: implement the 10.9 API
+Subject: [PATCH] NSCalendar: the 10.9 methods and searches
 
-NSCalendar had none of the methods macOS added in 10.9 apart from
--component:fromDate: and the -getEra:... family: -startOfDayForDate:,
--isDate:inSameDayAsDate:, -isDateInToday:/Yesterday:/Tomorrow:/Weekend:,
--rangeOfWeekendStartDate:interval:containingDate:,
--nextWeekendStartDate:interval:options:afterDate:,
--components:fromDateComponents:toDateComponents:options:,
--dateWithEra:year:month:day:hour:minute:second:nanosecond:,
--dateWithEra:yearForWeekOfYear:weekOfYear:weekday:...,
--dateByAddingUnit:value:toDate:options:,
--dateBySettingUnit:value:ofDate:options:,
--dateBySettingHour:minute:second:ofDate:options:,
--date:matchesComponents:, -isDate:equalToDate:toUnitGranularity:,
--compareDate:toDate:toUnitGranularity:, the three -nextDateAfterDate:...
-methods, -enumerateDatesStartingAfterDate:matchingComponents:options:
-usingBlock: and -componentsInTimeZone:fromDate: were all missing, as was
--minimumRangeOfUnit: (only a misspelt -minimumRangeofUnit: existed, kept
-now as a cover for it).  Every one of them is added here.
+What NSCalendar still lacked of the API macOS added in 10.9, as five
+changes, each building on the one before:
 
-Writing them turned up faults in what was there:
+1. The methods that make dates and components:
+   -dateWithEra:year:month:day:hour:minute:second:nanosecond:,
+   -dateWithEra:yearForWeekOfYear:weekOfYear:weekday:...,
+   -dateByAddingUnit:value:toDate:options:,
+   -components:fromDateComponents:toDateComponents:options:,
+   -componentsInTimeZone:fromDate: and -minimumRangeOfUnit:.
+2. The start of a day and comparison to a unit: -startOfDayForDate:,
+   -compareDate:toDate:toUnitGranularity:,
+   -isDate:equalToDate:toUnitGranularity:, -isDate:inSameDayAsDate:,
+   -isDateInToday:, -isDateInYesterday: and -isDateInTomorrow:.
+3. Weekends, from ICU's data for the locale's region: -isDateInWeekend:,
+   -rangeOfWeekendStartDate:interval:containingDate: and
+   -nextWeekendStartDate:interval:options:afterDate:.
+4. The searches: -nextDateAfterDate:matchingComponents:options: and its
+   covers -nextDateAfterDate:matchingUnit:value:options: and
+   -nextDateAfterDate:matchingHour:minute:second:options:.
+5. -enumerateDatesStartingAfterDate:matchingComponents:options:usingBlock:,
+   -dateBySettingUnit:value:ofDate:options:,
+   -dateBySettingHour:minute:second:ofDate:options: and
+   -date:matchesComponents:.
 
-- NSCalendarIdentifierISO8601 (and NSISO8601Calendar) was the empty
-  string, and three other identifiers were not the names ICU and macOS
-  use: "ethiopic", "islamic-tbla" and "islamic-umalqura" were spelt
-  "ethiopic-amete-mihret", "islamic-tabular" and "islamic-umm-al-qura",
-  so ICU silently gave a Gregorian calendar for each.  The ISO 8601
-  calendar now has Monday weeks of at least four days.
-- +calendarWithIdentifier: and -initWithCalendarIdentifier: accepted any
-  string; an identifier ICU does not know now gives nil, as on macOS.
-- -copy of a calendar returned the receiver, although a calendar is
-  mutable, and a real copy lost the first weekday and minimum days.
-  -[NSDateComponents setCalendar:] now copies, as the property on macOS
-  does, so changing a calendar does not change components holding it.
-- -rangeOfUnit:startDate:interval:forDate: took the end of a day as the
-  start plus a day on the clock, so a day without a midnight (Sao Paulo,
-  2017-10-15) was 24 hours, and with two midnights (Havana, 2023-11-05)
-  it began at the second.  Units are now measured from the first moment
-  of one to the first moment of the next; a repeated wall time resolves
-  to its first instance everywhere, as on macOS.  Quarters and week-based
-  years are handled too.
-- Nanoseconds were milliseconds: -components:fromDate: truncated to the
-  millisecond, -getHour:minute:second:nanosecond:fromDate: multiplied
-  milliseconds by 1000, and adding or setting nanoseconds dropped the
-  part below a millisecond.
-- -components:fromDate: ignored NSCalendarUnitCalendar and
-  NSCalendarUnitTimeZone; -components:fromDate:toDate:options: returned
-  nil whenever NSCalendarUnitEra was asked for, since ICU cannot take a
-  difference of eras.
-- -ordinalityOfUnit:inUnit:forDate: always returned 0.
-- -isValidDate and -isValidDateInCalendar: were YES for anything that
-  made a date at all, 30 February and 24:00 included.  A date is now
-  valid when it has every component given.
-- -valueForComponent: answered 0 for a unit not stored rather than
-  NSDateComponentUndefined; NSDateComponents had no -isEqual:, -hash or
-  -isLeapMonth.
-- -dateFromComponents: used a calendar without the receiver's first
-  weekday and minimum days, so week-based components ignored them.
-
-The searches follow the rules in Apple's header, and their results were
-checked against macOS 15 case by case: units smaller than the largest one
-given take their smallest values; a missing day of the month gives the
-start of the next day (NSCalendarMatchNextTime), or the next or previous
-day at the starting date's time (the ...PreservingSmallerUnits options);
-a time skipped by daylight saving gives the moment the clock resumes, the
-time moved on by the gap, or the time moved back by it; of two instances
-of a repeated time the first is taken unless NSCalendarMatchLast is
-given; strict searches go on through the years up to a limit.  Searches
-backwards return the latest match before the date.  Here macOS is not
-consistent with itself and the patch does not follow it: going back from
-Friday the 15th at 10:45 it skips that day for "day 15" or "weekday 6"
-but not for "weekday 6, hour 9", and gives 2023-03-03 for "month 3".
-Equally, macOS compares dates to the granularity of a quarter as it does
-days; here a quarter is a quarter.
-
-Weekends come from ICU's data for the locale's region (Saturday and
-Sunday in the US, Friday and Saturday in Israel).
-
-Two new tests in Tests/base/NSCalendar hold the macOS results as tables:
-features-10-9.m (start of day in Sao Paulo, Havana, Apia and New York,
-weekends, components and nanoseconds, differences, granularity,
-ordinality, identifiers, NSDateComponents validity and equality) and
-nextDate.m (139 searches through daylight saving gaps and repeats, short
-months and leap days, forwards and backwards, with every matching
-option, and the enumeration, -dateBySetting... and -date:matches...
-methods; the enumeration checks need blocks, so a compiler without them
-leaves them out).  Without this change features-10-9.m does not compile
-and nextDate.m's searches fail; with it they pass, and so do the
-NSCalendar, NSCalendarDate and NSDate tests.
+Two tests hold what macOS 15 returns: Tests/base/NSCalendar/features-10-9.m
+for 1-3 and nextDate.m (139 searches and the rest) for 4-5.  Where macOS is
+not consistent with itself (some backward searches; a quarter compared as
+a day) the patch does not follow it.
 
 Not done: the calendar's symbol properties (eraSymbols, monthSymbols and
 so on), NSCalendarDayChangedNotification, and macOS 15's
@@ -98,10 +39,10 @@ NSCalendarUnitDayOfYear.
 Patch done with help of AI.
 ---
  Headers/Foundation/NSCalendar.h       |  176 +++-
- Source/NSCalendar.m                   |  885 ++++++++++++++++++-
+ Source/NSCalendar.m                   |  884 ++++++++++++++++++-
  Tests/base/NSCalendar/features-10-9.m |  555 ++++++++++++
  Tests/base/NSCalendar/nextDate.m      | 1123 +++++++++++++++++++++++++
- 4 files changed, 2734 insertions(+), 5 deletions(-)
+ 4 files changed, 2733 insertions(+), 5 deletions(-)
  create mode 100644 Tests/base/NSCalendar/features-10-9.m
  create mode 100644 Tests/base/NSCalendar/nextDate.m
 
@@ -321,7 +262,7 @@ index bf6566849..614e25fbf 100644
  
  @end
 diff --git a/Source/NSCalendar.m b/Source/NSCalendar.m
-index 007bf48af..db74a9c0d 100644
+index 007bf48af..82a7a7e60 100644
 --- a/Source/NSCalendar.m
 +++ b/Source/NSCalendar.m
 @@ -22,6 +22,7 @@
@@ -747,11 +688,10 @@ index 007bf48af..db74a9c0d 100644
  {
    NSRange result = NSMakeRange (0, 0);
  #if GS_USE_ICU == 1
-@@ -1385,6 +1771,495 @@ - (BOOL) isEqual: (id) obj
+@@ -1385,6 +1771,494 @@ - (BOOL) isEqual: (id) obj
  #endif
  }
  
-+
 +- (NSDate*) dateWithEra: (NSInteger)eraValue
 +                   year: (NSInteger)yearValue
 +                  month: (NSInteger)monthValue
@@ -1243,7 +1183,7 @@ index 007bf48af..db74a9c0d 100644
  - (void) getEra: (NSInteger*)eraValuePointer
             year: (NSInteger*)yearValuePointer
            month: (NSInteger*)monthValuePointer
-@@ -1802,10 +2677,12 @@ - (BOOL) isValidDateInCalendar: (NSCalendar*) calendar
+@@ -1802,10 +2676,12 @@ - (BOOL) isValidDateInCalendar: (NSCalendar*) calendar
      }
    if (my->tz != nil)
      {
@@ -1261,20 +1201,20 @@ index 007bf48af..db74a9c0d 100644
        if ((units & u) && [self valueForComponent: u] != NSDateComponentUndefined
 diff --git a/Tests/base/NSCalendar/features-10-9.m b/Tests/base/NSCalendar/features-10-9.m
 new file mode 100644
-index 000000000..6e00a780d
+index 000000000..8c85661b9
 --- /dev/null
 +++ b/Tests/base/NSCalendar/features-10-9.m
 @@ -0,0 +1,555 @@
 +/*
-+ * features-10-9.m - the 10.9 additions to NSCalendar and NSDateComponents
-+ * other than the searches (which are in nextDate.m).
++ * features-10-9.m - the 10.9 additions to NSCalendar other than the
++ * searches.
 + *
 + * Every expected value is what macOS 15 returns for the same call, with the
 + * same calendar (Gregorian, first weekday Sunday, one day in the first
 + * week) and time zone.  Sao Paulo's clocks skipped midnight on 2017-10-15
-+ * and repeated 23:00 on 2018-02-17; Havana's repeated
-+ * midnight on 2023-11-05; Apia skipped 2011-12-30 altogether; New York
-+ * skipped 02:00-03:00 on 2024-03-10 and repeated 01:00-02:00 on 2024-11-03.
++ * and repeated 23:00 on 2018-02-17; Havana's repeated midnight on
++ * 2023-11-05; Apia skipped 2011-12-30 altogether; New York skipped
++ * 02:00-03:00 on 2024-03-10 and repeated 01:00-02:00 on 2024-11-03.
 + */
 +#import <Foundation/Foundation.h>
 +#import "Testing.h"

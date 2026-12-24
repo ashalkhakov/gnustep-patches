@@ -1,4 +1,4 @@
-From f9d095bc8f2cc8a4f90535d972601cd26aa885be Mon Sep 17 00:00:00 2001
+From 2604dfe44ee888e31b0e45b379db398c2c5c0013 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Tue, 20 Oct 2026 02:00:44 +0500
 Subject: [PATCH] NSPrintOperation: landscape PDF pages are landscape pages
@@ -30,10 +30,8 @@ rotation.
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
  Source/NSPrintOperation.m                 | 14 +++-
- Tests/gui/NSPrintOperation/TestInfo       |  0
  Tests/gui/NSPrintOperation/landscapePDF.m | 82 +++++++++++++++++++++++
- 3 files changed, 94 insertions(+), 2 deletions(-)
- create mode 100644 Tests/gui/NSPrintOperation/TestInfo
+ 2 files changed, 94 insertions(+), 2 deletions(-)
  create mode 100644 Tests/gui/NSPrintOperation/landscapePDF.m
 
 diff --git a/Source/NSPrintOperation.m b/Source/NSPrintOperation.m
@@ -75,9 +73,6 @@ index 4b3de59a1..a062ecc09 100644
          {
            DPSrotate(ctxt, 90);
            DPStranslate(ctxt, 0, -info.paperSize.height);
-diff --git a/Tests/gui/NSPrintOperation/TestInfo b/Tests/gui/NSPrintOperation/TestInfo
-new file mode 100644
-index 000000000..e69de29bb
 diff --git a/Tests/gui/NSPrintOperation/landscapePDF.m b/Tests/gui/NSPrintOperation/landscapePDF.m
 new file mode 100644
 index 000000000..ee9ef18ef
