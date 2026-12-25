@@ -28,7 +28,7 @@ repository holds a copy of the patch, only this one.
 | `popover-placement` | libs-gui | test | not sent yet | (none: UDCodeKit places its own child windows meanwhile) |
 | `arraycontroller-arrange-eagerly` | libs-gui | test | not sent yet | (none: Logbook's LBEntityController will drop its workaround) |
 | `tableview-prototype-copy` | libs-gui | test | not sent yet | (none: UDCodeKit's issues navigator is cell-based meanwhile) |
-| `tableview-row-for-subview` | libs-gui | test | not sent yet | (none: ORMKit's Play window uses it from here) |
+| `tableview-row-for-subview` | libs-gui | test | [#1091](https://github.com/gnustep/libs-gui/pull/1091) | (none: ORMKit's Play window uses it from here) |
 | `tableview-view-at-column-placed` | libs-gui | test | not sent yet | (none: ORMKit's Play window uses it from here) |
 | `arraycontroller-selection-kvo` | libs-gui | test | not sent yet | (none: Logbook's LBEntityController will drop its workaround) |
 | `tooltip-mouse-moved` | libs-gui | test | not sent yet | (none: UDCodeKit resets the flag itself) |
