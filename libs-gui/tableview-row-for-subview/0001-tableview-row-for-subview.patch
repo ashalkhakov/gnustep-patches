@@ -1,4 +1,4 @@
-From 62e2d1f2e1fc376385275821eafe316821aee60e Mon Sep 17 00:00:00 2001
+From a5ea374237d4826d879f1371a7bd8b4b590b6539 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Wed, 11 Nov 2026 05:04:17 +0000
 Subject: [PATCH] NSTableView: -rowForView: and -columnForView: take a view
@@ -17,6 +17,8 @@ neither is found.
 Tests/gui/NSTableView/rowForView.m asks for the row and column of a
 cell view, of the text field inside it, and of a view elsewhere.
 Without the change the last two checks fail; with it all three pass.
+
+Patch done with help of AI.
 ---
  Source/NSTableView.m               | 38 ++++++++++++--
  Tests/gui/NSTableView/rowForView.m | 79 ++++++++++++++++++++++++++++++
@@ -24,10 +26,10 @@ Without the change the last two checks fail; with it all three pass.
  create mode 100644 Tests/gui/NSTableView/rowForView.m
 
 diff --git a/Source/NSTableView.m b/Source/NSTableView.m
-index f1c47dfde..9818d0b8f 100644
+index f50805d45..7064f4455 100644
 --- a/Source/NSTableView.m
 +++ b/Source/NSTableView.m
-@@ -7273,10 +7273,25 @@ For a more detailed explanation, -setSortDescriptors:. */
+@@ -7286,10 +7286,25 @@ - (void) endUpdates
      }
  }
  
@@ -55,7 +57,7 @@ index f1c47dfde..9818d0b8f 100644
  }
  
  - (void) insertRowsAtIndexes: (NSIndexSet*)indexes
-@@ -7291,8 +7306,23 @@ For a more detailed explanation, -setSortDescriptors:. */
+@@ -7304,8 +7319,23 @@ - (void) removeRowsAtIndexes: (NSIndexSet*)indexes
  
  - (NSInteger) rowForView: (NSView*)view
  {
@@ -167,5 +169,5 @@ index 000000000..03cf896c2
 +  return 0;
 +}
 -- 
-2.43.0
+2.50.1 (Apple Git-155)
 

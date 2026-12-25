@@ -12,7 +12,7 @@ works.
 
 ## Carried
 
-109 fixes.  "Used by" names who needs it; "(none: …)" means no other
+106 fixes.  "Used by" names who needs it; "(none: …)" means no other
 repository holds a copy of the patch, only this one.
 
 | Fix | Project | Test | Pull request | Used by |
@@ -28,7 +28,7 @@ repository holds a copy of the patch, only this one.
 | `popover-placement` | libs-gui | test | not sent yet | (none: UDCodeKit places its own child windows meanwhile) |
 | `arraycontroller-arrange-eagerly` | libs-gui | test | not sent yet | (none: Logbook's LBEntityController will drop its workaround) |
 | `tableview-prototype-copy` | libs-gui | test | not sent yet | (none: UDCodeKit's issues navigator is cell-based meanwhile) |
-| `tableview-row-for-subview` | libs-gui | test | not sent yet | (none: ORMKit's Play window uses it from here) |
+| `tableview-row-for-subview` | libs-gui | test | [#1091](https://github.com/gnustep/libs-gui/pull/1091) | (none: ORMKit's Play window uses it from here) |
 | `tableview-view-at-column-placed` | libs-gui | test | not sent yet | (none: ORMKit's Play window uses it from here) |
 | `arraycontroller-selection-kvo` | libs-gui | test | not sent yet | (none: Logbook's LBEntityController will drop its workaround) |
 | `tooltip-mouse-moved` | libs-gui | test | not sent yet | (none: UDCodeKit resets the flag itself) |
@@ -44,11 +44,8 @@ repository holds a copy of the patch, only this one.
 | `textview-insert-replacement-range` | libs-gui | test | not sent yet | (none: Logbook will use it from here; its #ifdef in LBSelfTest.m goes) |
 | `last-window-closed` | libs-gui | test | not sent yet | (none: Logbook will use it from here; its terminate on the window's close can go) |
 | `tableview-column-autoresizing-style` | libs-gui | test | [#982](https://github.com/gnustep/libs-gui/pull/982) | (none: FreeCoreData uses it from here) |
-| `collectionview-make-item` | libs-gui | test | [#1001](https://github.com/gnustep/libs-gui/pull/1001) | (none: TopoText uses it from here) |
-| `collectionview-flow-layout` | libs-gui | test | [#1002](https://github.com/gnustep/libs-gui/pull/1002) | (none: TopoText uses it from here) |
 | `textview-attachment-double-click` | libs-gui | test | [#1004](https://github.com/gnustep/libs-gui/pull/1004) | (none: TopoText uses it from here) |
 | `splitview-set-position-did-resize` | libs-gui | test | not sent yet | (none: TopoText uses it from here) |
-| `tableview-bound-value-transform` | libs-gui | test | [#981](https://github.com/gnustep/libs-gui/pull/981) | (none: WorkflowKit uses it from here) |
 | `main-thread-gnu-source` | tools-xctest (danjboyd's fork) | build | [#84](https://github.com/danjboyd/tools-xctest/pull/84) | (none: the stack's xctest) |
 | `xctest-libraries-in-order` | tools-xctest (danjboyd's fork) | build | [#85](https://github.com/danjboyd/tools-xctest/pull/85) | (none: the stack's xctest) |
 | `host-debuggable` | tools-xctest (danjboyd's fork) | test | [#86](https://github.com/danjboyd/tools-xctest/pull/86) | (none: UDCode will use it from here) |
@@ -269,9 +266,12 @@ repository holds a copy of the patch, only this one.
 | `gscstableau-removerow-use-after-free` | libs-gui | not sent | fixed upstream independently, 2db1f1802 |
 | `pdf-print-operation` | libs-gui | [#979](https://github.com/gnustep/libs-gui/pull/979) | merged as 2c1f6a241 (2026-10-09) |
 | `tableau-expression-lifetime-test` | libs-gui | [#980](https://github.com/gnustep/libs-gui/pull/980) | merged as 1615b4e4f (2026-10-09) |
-| `tableview-prototype-identifier` | libs-gui | [#1005](https://github.com/gnustep/libs-gui/pull/1005) | merged as c787eade8 (2026-12-24) |
+| `tableview-bound-value-transform` | libs-gui | [#981](https://github.com/gnustep/libs-gui/pull/981) | merged as 1eb1f388b (2026-12-25) |
 | `tracking-walk-retains-subviews` | libs-gui | [#983](https://github.com/gnustep/libs-gui/pull/983) | merged as a8bdf7400 (2026-10-11) |
 | `xib-date-picker` | libs-gui | [#984](https://github.com/gnustep/libs-gui/pull/984) | merged as fdc5cfe83 (2026-10-13) |
+| `collectionview-make-item` | libs-gui | [#1001](https://github.com/gnustep/libs-gui/pull/1001) | merged as bb17d6cd4 (2026-12-24) |
+| `collectionview-flow-layout` | libs-gui | [#1002](https://github.com/gnustep/libs-gui/pull/1002) | merged as d64c28e28 (2026-12-24) |
+| `tableview-prototype-identifier` | libs-gui | [#1005](https://github.com/gnustep/libs-gui/pull/1005) | merged as c787eade8 (2026-12-24) |
 | `buildtool-xcodebuild-settings` | libs-xcode | [#28](https://github.com/gnustep/libs-xcode/pull/28) | merged as 9ddd817 (2026-12-16) |
 | `pbxcoder-read-only` | libs-xcode | [#29](https://github.com/gnustep/libs-xcode/pull/29) | merged as bbdb20b (2026-12-23) |
 | `xcscheme` | libs-xcode | [#33](https://github.com/gnustep/libs-xcode/pull/33) | merged as 8bccf17 (2026-12-23) |

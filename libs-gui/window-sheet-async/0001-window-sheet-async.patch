@@ -1,4 +1,4 @@
-From c2f94377779eade04b000a3ca7d3cddce9c3c27a Mon Sep 17 00:00:00 2001
+From a115a755598e7b32c320f2d52ff0f4d1786e61db Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Thu, 17 Dec 2026 16:17:13 +0000
 Subject: [PATCH] Sheets return at once, as on macOS
@@ -69,10 +69,10 @@ Patch done with help of AI.
  create mode 100644 Tests/gui/NSApplication/sheets.m
 
 diff --git a/Source/NSAlert.m b/Source/NSAlert.m
-index 70f8cf95f..7e4042afe 100644
+index 70f8cf9..7e4042a 100644
 --- a/Source/NSAlert.m
 +++ b/Source/NSAlert.m
-@@ -823,7 +823,14 @@ setKeyEquivalent(NSButton *button)
+@@ -823,7 +823,14 @@ - (void) buttonAction: (id)sender
        return;
      }
    result = [sender tag];
@@ -88,7 +88,7 @@ index 70f8cf95f..7e4042afe 100644
  }
  
  - (NSInteger) result
-@@ -833,7 +840,7 @@ setKeyEquivalent(NSButton *button)
+@@ -833,7 +840,7 @@ - (NSInteger) result
  
  - (BOOL) isActivePanel
  {
@@ -97,7 +97,7 @@ index 70f8cf95f..7e4042afe 100644
  }
  
  - (NSInteger) runModal
-@@ -1698,6 +1705,82 @@ NSReleaseAlertPanel(id panel)
+@@ -1698,6 +1705,82 @@ - (GSAlertPanel*) panel
      }
  }
  
@@ -255,7 +255,7 @@ index 70f8cf95f..7e4042afe 100644
  }
  
  // Synchronous sheet-aware alert. If docWindow is nil, fall back to
-@@ -1871,12 +1912,7 @@ NSRunAlertPanelRelativeToWindow(NSString *title,
+@@ -1871,12 +1912,7 @@ void NSBeginInformationalAlertSheet(NSString *title,
  			   message,
  			   defaultButton, alternateButton, otherButton);
  
@@ -269,7 +269,7 @@ index 70f8cf95f..7e4042afe 100644
        result = [panel result];
      }
  
-@@ -2190,7 +2226,6 @@ NSRunAlertPanelRelativeToWindow(NSString *title,
+@@ -2190,7 +2226,6 @@ - (void) beginSheetModalForWindow: (NSWindow *)window
           modalDelegate: self
           didEndSelector: @selector(_alertDidEnd:returnCode:contextInfo:)
           contextInfo: contextInfo];
@@ -277,7 +277,7 @@ index 70f8cf95f..7e4042afe 100644
  }
  
  - (void) beginSheetModalForWindow:(NSWindow *)sheet
-@@ -2200,8 +2235,22 @@ NSRunAlertPanelRelativeToWindow(NSString *title,
+@@ -2200,8 +2235,22 @@ - (void) beginSheetModalForWindow:(NSWindow *)sheet
      {
        [self _setupPanel];
      }
@@ -302,7 +302,7 @@ index 70f8cf95f..7e4042afe 100644
    DESTROY(_window);
  }
  
-@@ -2216,6 +2265,7 @@ NSRunAlertPanelRelativeToWindow(NSString *title,
+@@ -2216,6 +2265,7 @@ - (void) _alertDidEnd: (NSWindow *)sheet
  	methodForSelector: _didEndSelector];
        didEnd(_modalDelegate, _didEndSelector, self, returnCode, contextInfo);
      }
@@ -311,10 +311,10 @@ index 70f8cf95f..7e4042afe 100644
  
  - (id) window
 diff --git a/Source/NSApplication.m b/Source/NSApplication.m
-index 0ae4fcfbe..f164b19be 100644
+index 0ae4fcf..f164b19 100644
 --- a/Source/NSApplication.m
 +++ b/Source/NSApplication.m
-@@ -397,6 +397,13 @@ struct _NSModalSession {
+@@ -397,6 +397,13 @@ - (BOOL) _hasTitleWithRepresentedFilename;
  
  @interface NSWindow (ApplicationPrivate)
  - (void) setAttachedSheet: (id) sheet;
@@ -328,7 +328,7 @@ index 0ae4fcfbe..f164b19be 100644
  @end
  
  @implementation NSWindow (ApplicationPrivate)
-@@ -2087,15 +2094,17 @@ See -runModalForWindow:
+@@ -2087,15 +2094,17 @@ - (NSInteger) runModalForWindow: (NSWindow *)theWindow
  }
  
  /**
@@ -355,7 +355,7 @@ index 0ae4fcfbe..f164b19be 100644
   */
  - (void) beginSheet: (NSWindow *)sheet
       modalForWindow: (NSWindow *)docWindow
-@@ -2103,9 +2112,18 @@ See -runModalForWindow:
+@@ -2103,9 +2112,18 @@ - (void) beginSheet: (NSWindow *)sheet
       didEndSelector: (SEL)didEndSelector
  	contextInfo: (void *)contextInfo
  {
@@ -375,7 +375,7 @@ index 0ae4fcfbe..f164b19be 100644
    [sheet setParentWindow: docWindow];
    [docWindow setAttachedSheet: sheet];
  
-@@ -2137,6 +2155,11 @@ See -runModalForWindow:
+@@ -2137,6 +2155,11 @@ - (void) beginSheet: (NSWindow *)sheet
   */
  - (void) endSheet: (NSWindow *)sheet
  {
@@ -387,7 +387,7 @@ index 0ae4fcfbe..f164b19be 100644
    // FIXME
    [self stopModal];
  }
-@@ -2147,6 +2170,11 @@ See -runModalForWindow:
+@@ -2147,6 +2170,11 @@ - (void) endSheet: (NSWindow *)sheet
  - (void) endSheet: (NSWindow *)sheet
         returnCode: (NSInteger)returnCode
  {
@@ -400,10 +400,10 @@ index 0ae4fcfbe..f164b19be 100644
    [self stopModalWithCode: returnCode];
  }
 diff --git a/Source/NSOpenPanel.m b/Source/NSOpenPanel.m
-index 1b5d0848c..22d36dba6 100644
+index 1b5d084..22d36db 100644
 --- a/Source/NSOpenPanel.m
 +++ b/Source/NSOpenPanel.m
-@@ -81,6 +81,7 @@ static NSOpenPanel *_gs_gui_open_panel = nil;
+@@ -81,6 +81,7 @@ - (void) _reloadBrowser;
  - (void) _selectCellName: (NSString *)title;
  - (void) _selectTextInColumn: (int)column;
  - (void) _setupForDirectory: (NSString *)path file: (NSString *)filename;
@@ -411,7 +411,7 @@ index 1b5d0848c..22d36dba6 100644
  - (BOOL) _shouldShowExtension: (NSString *)extension;
  - (NSComparisonResult) _compareFilename: (NSString *)n1 with: (NSString *)n2;
  @end
-@@ -559,7 +560,7 @@ static NSOpenPanel *_gs_gui_open_panel = nil;
+@@ -559,7 +560,7 @@ - (void) ok: (id)sender
      }
  
    [self _updateDefaultDirectory];
@@ -421,10 +421,10 @@ index 1b5d0848c..22d36dba6 100644
    [self close];
  }
 diff --git a/Source/NSPageLayout.m b/Source/NSPageLayout.m
-index 2ccc47c2e..456c9b279 100644
+index 2ccc47c..456c9b2 100644
 --- a/Source/NSPageLayout.m
 +++ b/Source/NSPageLayout.m
-@@ -146,6 +146,7 @@ enum {
+@@ -146,6 +146,7 @@ -(NSPageLayout*) panel;
  //IBActions
  -(void) okButtonClicked: (id)sender;
  -(void) cancelButtonClicked: (id)sender;
@@ -432,7 +432,7 @@ index 2ccc47c2e..456c9b279 100644
  -(void) printerPopUpClicked: (id)sender;
  -(void) paperRadioMatrixClicked: (id)sender;
  -(void) paperPopUpClicked: (id)sender;
-@@ -303,8 +304,6 @@ enum {
+@@ -303,8 +304,6 @@ - (void)beginSheetWithPrintInfo:(NSPrintInfo *)printInfo
        modalDelegate: delegate
       didEndSelector: didEndSelector
          contextInfo: contextInfo];
@@ -441,7 +441,7 @@ index 2ccc47c2e..456c9b279 100644
  }
  
  //
-@@ -537,12 +536,24 @@ enum {
+@@ -537,12 +536,24 @@ - (NSPageLayout*) panel
  - (void) okButtonClicked: (id)sender
  {
    [self writePrintInfo];
@@ -469,10 +469,10 @@ index 2ccc47c2e..456c9b279 100644
  
  -(void) printerPopUpClicked: (id)sender
 diff --git a/Source/NSPrintOperation.m b/Source/NSPrintOperation.m
-index a062ecc09..e6617f634 100644
+index 0d72e67..6b325d3 100644
 --- a/Source/NSPrintOperation.m
 +++ b/Source/NSPrintOperation.m
-@@ -555,7 +555,6 @@ static NSString *NSPrintOperationThreadKey = @"NSPrintOperationThreadKey";
+@@ -555,7 +555,6 @@ - (void)runOperationModalForWindow: (NSWindow *)docWindow
                    didEndSelector: 
                            @selector(_printOperationDidRun:returnCode:contextInfo:)
                        contextInfo: contextInfo];
@@ -480,19 +480,19 @@ index a062ecc09..e6617f634 100644
  }
  
  - (BOOL)canSpawnSeparateThread
-@@ -711,6 +710,7 @@ static NSString *NSPrintOperationThreadKey = @"NSPrintOperationThreadKey";
+@@ -711,6 +710,7 @@ - (void)_printOperationDidRun:(NSPrintOperation *)printOperation
    NSMutableDictionary *dict;
-   void (*didRun)(id, SEL, BOOL, id);
+   void (*didRun)(id, SEL, NSPrintOperation *, BOOL, void *);
  
 +  [[self printPanel] setAccessoryView: nil];
    if (returnCode == NSOKButton)
      {
        if ([self _runOperation])
 diff --git a/Source/NSPrintPanel.m b/Source/NSPrintPanel.m
-index e0762dcd9..427cc2ea1 100644
+index e0762dc..427cc2e 100644
 --- a/Source/NSPrintPanel.m
 +++ b/Source/NSPrintPanel.m
-@@ -330,9 +330,6 @@ static NSPrintPanel *shared_instance = nil;
+@@ -330,9 +330,6 @@ - (void) beginSheetWithPrintInfo: (NSPrintInfo *)printInfo
           modalDelegate: delegate
           didEndSelector: didEndSelector
           contextInfo: contextInfo];
@@ -502,7 +502,7 @@ index e0762dcd9..427cc2ea1 100644
  }
  
  - (void) _changeSaveType: (id)sender
-@@ -436,7 +433,17 @@ static NSPrintPanel *shared_instance = nil;
+@@ -436,7 +433,17 @@ the print panel (don't stop the modal session) */
    // FIXME
    [self _finalWritePrintInfo: _printInfo];
  
@@ -522,10 +522,10 @@ index e0762dcd9..427cc2ea1 100644
  
  - (void) _pickedPrinter: (id)sender
 diff --git a/Source/NSSavePanel.m b/Source/NSSavePanel.m
-index 4033e083b..05ce261a2 100644
+index 4033e08..05ce261 100644
 --- a/Source/NSSavePanel.m
 +++ b/Source/NSSavePanel.m
-@@ -122,12 +122,31 @@ setPath(NSBrowser *browser, NSString *path)
+@@ -122,12 +122,31 @@ - (void) _selectTextInColumn: (int)column;
  - (void) _selectCellName: (NSString *)title;
  - (void) _setFileName: (NSString *)name;
  - (void) _setupForDirectory: (NSString *)path file: (NSString *)name;
@@ -557,7 +557,7 @@ index 4033e083b..05ce261a2 100644
  
  - (NSDragOperation) draggingEntered: (id <NSDraggingInfo>)sender
  {
-@@ -1135,9 +1154,15 @@ selectCellWithString: (NSString*)title
+@@ -1135,9 +1154,15 @@ - (NSInteger) runModal
  - (void) beginSheetModalForWindow:(NSWindow *)window
                  completionHandler:(GSSavePanelCompletionHandler)handler
  {
@@ -576,7 +576,7 @@ index 4033e083b..05ce261a2 100644
  }
  
  - (void) beginWithCompletionHandler:(GSSavePanelCompletionHandler)handler
-@@ -1255,14 +1280,7 @@ selectCellWithString: (NSString*)title
+@@ -1255,14 +1280,7 @@ - (void) cancel: (id)sender
    ASSIGN(_directory, pathToColumn(_browser, [_browser lastColumn]));
    [self _updateDefaultDirectory];
  
@@ -592,7 +592,7 @@ index 4033e083b..05ce261a2 100644
  
    [_okButton setEnabled: NO];
    [self close];
-@@ -1435,14 +1453,7 @@ selectCellWithString: (NSString*)title
+@@ -1435,14 +1453,7 @@ - (void) ok: (id)sender
  
    [self _updateDefaultDirectory];
  
@@ -609,10 +609,10 @@ index 4033e083b..05ce261a2 100644
    [_okButton setEnabled: NO];
    [self close];
 diff --git a/Source/NSWindow.m b/Source/NSWindow.m
-index e77f98978..f7f0696a8 100644
+index e77f989..f7f0696 100644
 --- a/Source/NSWindow.m
 +++ b/Source/NSWindow.m
-@@ -733,6 +733,29 @@ static NSSize scaledIconSizeForSize(NSSize imageSize)
+@@ -733,6 +733,29 @@ - (void) setTitle: (NSString*)aString
  
    </unit>
  */
@@ -642,7 +642,7 @@ index e77f98978..f7f0696a8 100644
  @implementation NSWindow
  
  /*
-@@ -3513,6 +3536,11 @@ checkCursorRectanglesExited(NSView *theView,  NSEvent *theEvent, NSPoint lastPoi
+@@ -3513,6 +3536,11 @@ - (void) performClose: (id)sender
  	return;
      }
  
@@ -654,7 +654,7 @@ index e77f98978..f7f0696a8 100644
    /* self must have a close button in order to be closed */
    if (!(_styleMask & NSClosableWindowMask))
      {
-@@ -3865,6 +3893,11 @@ checkCursorRectanglesExited(NSView *theView,  NSEvent *theEvent, NSPoint lastPoi
+@@ -3865,6 +3893,11 @@ - (void) keyDown: (NSEvent*)theEvent
            // NB: The following *never* returns.
            [NSApp abortModal];
          }
@@ -666,7 +666,7 @@ index e77f98978..f7f0696a8 100644
        return;
      }
  
-@@ -4195,6 +4228,16 @@ checkCursorRectanglesExited(NSView *theView,  NSEvent *theEvent, NSPoint lastPoi
+@@ -4195,6 +4228,16 @@ window that has been ordered out (and thus is logically invisible). We
        return;
      }
  
@@ -683,7 +683,7 @@ index e77f98978..f7f0696a8 100644
    switch (type)
      {
        case NSLeftMouseDown:
-@@ -6129,34 +6172,145 @@ current key view.<br />
+@@ -6129,34 +6172,145 @@ - (void) endSheet: (NSWindow *)sheet
  
  - (void) endSheet: (NSWindow *)sheet returnCode: (NSModalResponse)returnCode
  {
@@ -845,7 +845,7 @@ index e77f98978..f7f0696a8 100644
  - (CGFloat) backingScaleFactor
 diff --git a/Tests/gui/NSApplication/sheets.m b/Tests/gui/NSApplication/sheets.m
 new file mode 100644
-index 000000000..13c437f53
+index 0000000..13c437f
 --- /dev/null
 +++ b/Tests/gui/NSApplication/sheets.m
 @@ -0,0 +1,303 @@
@@ -1153,7 +1153,7 @@ index 000000000..13c437f53
 +  return 0;
 +}
 diff --git a/Tests/gui/NSWindow/sheetAPI.m b/Tests/gui/NSWindow/sheetAPI.m
-index 6aa5faf0b..3392ddf1b 100644
+index 6aa5faf..3392ddf 100644
 --- a/Tests/gui/NSWindow/sheetAPI.m
 +++ b/Tests/gui/NSWindow/sheetAPI.m
 @@ -1,15 +1,14 @@
@@ -1357,7 +1357,7 @@ index 6aa5faf0b..3392ddf1b 100644
  int
  main(int argc, char **argv)
  {
-@@ -130,20 +160,71 @@ main(int argc, char **argv)
+@@ -130,20 +160,71 @@ - (void) wake: (id)unused
    PASS([window respondsToSelector: @selector(sheets)]
      && [[window sheets] count] == 0 && [window attachedSheet] == nil,
      "a window has no sheets at first");
@@ -1440,5 +1440,5 @@ index 6aa5faf0b..3392ddf1b 100644
    END_SET("window sheets")
    DESTROY(arp);
 -- 
-2.43.0
+2.50.1 (Apple Git-155)
 
