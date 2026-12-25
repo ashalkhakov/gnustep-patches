@@ -1,4 +1,4 @@
-From 958a356fc0c1c252aac4ac0203bf170190d5e014 Mon Sep 17 00:00:00 2001
+From b3f6d9b7c50edc297ff8f5974435c0a7a606a223 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Wed, 11 Nov 2026 05:04:17 +0000
 Subject: [PATCH] NSTableView: put a view -viewAtColumn:row:makeIfNecessary:
@@ -16,6 +16,8 @@ to the table first if it is not there yet.
 Tests/gui/NSTableView/viewAtColumn.m asks a table in a window for a
 view before it is drawn.  Without the change it is in no row view, no
 table and no window (three checks fail); with it all four pass.
+
+Patch done with help of AI.
 ---
  Source/NSTableView.m                 | 18 +++++++
  Tests/gui/NSTableView/viewAtColumn.m | 76 ++++++++++++++++++++++++++++
@@ -23,10 +25,10 @@ table and no window (three checks fail); with it all four pass.
  create mode 100644 Tests/gui/NSTableView/viewAtColumn.m
 
 diff --git a/Source/NSTableView.m b/Source/NSTableView.m
-index f1c47dfde..67dd5400b 100644
+index 7064f4455..a978afcc4 100644
 --- a/Source/NSTableView.m
 +++ b/Source/NSTableView.m
-@@ -7476,6 +7476,24 @@ For a more detailed explanation, -setSortDescriptors:. */
+@@ -7519,6 +7519,24 @@ - (NSView *) viewAtColumn: (NSInteger)column row: (NSInteger)row makeIfNecessary
  	}
  
        [self _setRenderedView: view forPath: path];
@@ -134,5 +136,5 @@ index 000000000..184ea9a08
 +  return 0;
 +}
 -- 
-2.43.0
+2.50.1 (Apple Git-155)
 
