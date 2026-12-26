@@ -12,7 +12,7 @@ works.
 
 ## Carried
 
-105 fixes.  "Used by" names who needs it; "(none: …)" means no other
+101 fixes.  "Used by" names who needs it; "(none: …)" means no other
 repository holds a copy of the patch, only this one.
 
 | Fix | Project | Test | Pull request | Used by |
@@ -24,11 +24,10 @@ repository holds a copy of the patch, only this one.
 | `keyed-archive-value-classes` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
 | `nsdateformatter-settings` | libs-base | test | not sent yet; held: rfm's check in Tests/base/NSDateFormatter/general.m (#593) has a default formatter parse "24:00:00", which macOS's strict default refuses; to be asked first. Also open: on Windows (ICU 78.3) a lenient "MM" parse of "13" gives 2001-01-01 00:00:02, with or without it; ICU alone gives 00:00:00 | (none: ORMKit's apps use it from here) |
 | `nsnumberformatter-settings` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
-| `nscalendar-modern-api` | libs-base | test | split at rfm's request, each building on the one before: [#984](https://github.com/gnustep/libs-base/pull/984) merged as 86e89255b (2026-12-20), [#985](https://github.com/gnustep/libs-base/pull/985) merged as 54e1e1010 (2026-12-22), [#986](https://github.com/gnustep/libs-base/pull/986) merged as 171ccc2cf (2026-12-22), [#987](https://github.com/gnustep/libs-base/pull/987) merged as 788de20aa (2026-12-23), [#988](https://github.com/gnustep/libs-base/pull/988) merged as ffba6aac6 (2026-12-23); the 10.9 methods and searches, split into five more (making dates and components, start of day and comparison to a unit, weekends, the searches, enumeration and setting), not sent yet | (none: LogBook uses it from here) |
+| `nscalendar-modern-api` | libs-base | test | split at rfm's request, each building on the one before: [#984](https://github.com/gnustep/libs-base/pull/984) merged as 86e89255b (2026-12-20), [#985](https://github.com/gnustep/libs-base/pull/985) merged as 54e1e1010 (2026-12-22), [#986](https://github.com/gnustep/libs-base/pull/986) merged as 171ccc2cf (2026-12-22), [#987](https://github.com/gnustep/libs-base/pull/987) merged as 788de20aa (2026-12-23), [#988](https://github.com/gnustep/libs-base/pull/988) merged as ffba6aac6 (2026-12-23); the 10.9 methods and searches, split into five more: making dates and components [#1001](https://github.com/gnustep/libs-base/pull/1001); start of day and comparison to a unit, weekends, the searches, enumeration and setting not sent yet | (none: LogBook uses it from here) |
 | `popover-placement` | libs-gui | test | not sent yet | (none: UDCodeKit places its own child windows meanwhile) |
 | `arraycontroller-arrange-eagerly` | libs-gui | test | not sent yet | (none: Logbook's LBEntityController will drop its workaround) |
 | `tableview-prototype-copy` | libs-gui | test | not sent yet | (none: UDCodeKit's issues navigator is cell-based meanwhile) |
-| `tableview-view-at-column-placed` | libs-gui | test | [#1092](https://github.com/gnustep/libs-gui/pull/1092) | (none: ORMKit's Play window uses it from here) |
 | `arraycontroller-selection-kvo` | libs-gui | test | not sent yet | (none: Logbook's LBEntityController will drop its workaround) |
 | `tooltip-mouse-moved` | libs-gui | test | not sent yet | (none: UDCodeKit resets the flag itself) |
 | `arraycontroller-remove-action` | libs-gui | test | not sent yet | (none: Logbook's Remove buttons use it from here) |
@@ -43,8 +42,7 @@ repository holds a copy of the patch, only this one.
 | `textview-insert-replacement-range` | libs-gui | test | not sent yet | (none: Logbook will use it from here; its #ifdef in LBSelfTest.m goes) |
 | `last-window-closed` | libs-gui | test | not sent yet | (none: Logbook will use it from here; its terminate on the window's close can go) |
 | `tableview-column-autoresizing-style` | libs-gui | test | [#982](https://github.com/gnustep/libs-gui/pull/982) | (none: FreeCoreData uses it from here) |
-| `textview-attachment-double-click` | libs-gui | test | [#1004](https://github.com/gnustep/libs-gui/pull/1004) | (none: TopoText uses it from here) |
-| `splitview-set-position-did-resize` | libs-gui | test | not sent yet | (none: TopoText uses it from here) |
+| `splitview-set-position-did-resize` | libs-gui | test | [#1096](https://github.com/gnustep/libs-gui/pull/1096) | (none: TopoText uses it from here) |
 | `main-thread-gnu-source` | tools-xctest (danjboyd's fork) | build | [#84](https://github.com/danjboyd/tools-xctest/pull/84) | (none: the stack's xctest) |
 | `xctest-libraries-in-order` | tools-xctest (danjboyd's fork) | build | [#85](https://github.com/danjboyd/tools-xctest/pull/85) | (none: the stack's xctest) |
 | `host-debuggable` | tools-xctest (danjboyd's fork) | test | [#86](https://github.com/danjboyd/tools-xctest/pull/86) | (none: UDCode will use it from here) |
@@ -116,8 +114,6 @@ repository holds a copy of the patch, only this one.
 | `popup-menu-items` | libs-gui | test | not sent yet | (none: every app with a bound pop-up from a nib uses it from here) |
 | `attribute-type-declared` | libs-gui | test | not sent yet | (none: Logbook's form host, with FreeCoreData, uses it from here) |
 | `open-panel-sheet` | plugins-themes-WinUXTheme | none (`openpanel-sheet.m` is the reproduction) | not sent yet | (none: every Windows app on the stack uses it from here) |
-| `decimal-double-value` | libs-base | test | [#997](https://github.com/gnustep/libs-base/pull/997) | (none: ORMKit's arithmetic on decimals and doubles uses it from here) |
-| `decimal-divide-precision` | libs-base | test | [#999](https://github.com/gnustep/libs-base/pull/999) | (none: ORMKit's arithmetic on decimals uses it from here) |
 
 ## Sending
 
@@ -190,6 +186,8 @@ repository holds a copy of the patch, only this one.
 | `compound-predicate-empty-format` | libs-base | [#928](https://github.com/gnustep/libs-base/pull/928) | merged as 0b7bde689 (2026-12-11) |
 | `constant-expression-copy` | libs-base | [#812](https://github.com/gnustep/libs-base/pull/812) | merged as a4453aaf9 (2026-10-09) |
 | `copied-attribute-doc-leak` | libs-base | [#973](https://github.com/gnustep/libs-base/pull/973) | merged as 52d5de005 (2026-12-17) |
+| `decimal-divide-precision` | libs-base | [#999](https://github.com/gnustep/libs-base/pull/999) | merged as 05d359706 (2026-12-25) |
+| `decimal-double-value` | libs-base | [#997](https://github.com/gnustep/libs-base/pull/997) | merged as 74df173c9 (2026-12-25) |
 | `dateformatter-cell-behavior` | libs-base | [#813](https://github.com/gnustep/libs-base/pull/813) | merged as b7e4f0cc0 (2026-10-09) |
 | `decimal-from-double` | libs-base | [#996](https://github.com/gnustep/libs-base/pull/996) | merged as 52e2a0a82 (2026-12-23) |
 | `decimal-plain-notation` | libs-base | [#814](https://github.com/gnustep/libs-base/pull/814) | merged as 810b3e9e0 (2026-10-09) |
@@ -270,8 +268,10 @@ repository holds a copy of the patch, only this one.
 | `xib-date-picker` | libs-gui | [#984](https://github.com/gnustep/libs-gui/pull/984) | merged as fdc5cfe83 (2026-10-13) |
 | `collectionview-make-item` | libs-gui | [#1001](https://github.com/gnustep/libs-gui/pull/1001) | merged as bb17d6cd4 (2026-12-24) |
 | `collectionview-flow-layout` | libs-gui | [#1002](https://github.com/gnustep/libs-gui/pull/1002) | merged as d64c28e28 (2026-12-24) |
+| `textview-attachment-double-click` | libs-gui | [#1004](https://github.com/gnustep/libs-gui/pull/1004) | merged as b93b2e7eb (2026-12-26) |
 | `tableview-prototype-identifier` | libs-gui | [#1005](https://github.com/gnustep/libs-gui/pull/1005) | merged as c787eade8 (2026-12-24) |
 | `tableview-row-for-subview` | libs-gui | [#1091](https://github.com/gnustep/libs-gui/pull/1091) | merged as 15da708de (2026-12-25) |
+| `tableview-view-at-column-placed` | libs-gui | [#1092](https://github.com/gnustep/libs-gui/pull/1092) | merged as 4011a909f (2026-12-26) |
 | `buildtool-xcodebuild-settings` | libs-xcode | [#28](https://github.com/gnustep/libs-xcode/pull/28) | merged as 9ddd817 (2026-12-16) |
 | `pbxcoder-read-only` | libs-xcode | [#29](https://github.com/gnustep/libs-xcode/pull/29) | merged as bbdb20b (2026-12-23) |
 | `xcscheme` | libs-xcode | [#33](https://github.com/gnustep/libs-xcode/pull/33) | merged as 8bccf17 (2026-12-23) |
