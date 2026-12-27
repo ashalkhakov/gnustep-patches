@@ -1,4 +1,4 @@
-From 49eb3feb31d770c21c2b8e6988d3b5c1afc694b2 Mon Sep 17 00:00:00 2001
+From e1211317cd6bc63b4686647a217eb2455f93563b Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Wed, 28 Oct 2026 22:57:14 +0500
 Subject: [PATCH] NSWindow: a closing window keeps its controller and delegate
@@ -8,43 +8,37 @@ A document's window controller leaves its document when its window says
 it will close (NSWindowWillCloseNotification), and the document held it;
 it autoreleases itself, but the notification centre posts in a pool of
 its own, so the controller was released as soon as the notification had
-been posted, before -close ordered the window out. The window's views
+been posted, before -close ordered the window out.  The window's views
 still had it for their delegate (a split view's, an outline's), and
 ordering out may ask them: on Windows a window losing focus as it is
 hidden resets its cursor rectangles at once, and a split view asked its
-released delegate for its divider's rectangle (a crash closing a
-document's window, seen in UDQuakeTools' Quarry).
+released delegate for its divider's rectangle, a crash closing a
+document's window.
 
 -close keeps the controller and the delegate in its own pool, released
 when the window has closed.
 
 Tests/gui/NSWindowController/closeKeepsController.m closes a document
 whose window records, as it is ordered out, whether the controller is
-still there: without the change it is not; with it, it is, and it goes
-once the window has closed. Linux (aarch64), every libs-gui patch here
-applied; the NSWindow and NSWindowController tests pass (64).
+still there.  Without the change it is not (one check fails); with it,
+it is, and it goes once the window has closed.  The other NSWindow and
+NSWindowController tests pass as before.
 
 Patch done with help of AI.
 ---
- Source/NSWindow.m                             |  8 ++
- .../NSWindowController/closeKeepsController.m | 90 +++++++++++++++++++
- 2 files changed, 98 insertions(+)
+ Source/NSWindow.m                             |  2 +
+ .../NSWindowController/closeKeepsController.m | 85 +++++++++++++++++++
+ 2 files changed, 87 insertions(+)
  create mode 100644 Tests/gui/NSWindowController/closeKeepsController.m
 
 diff --git a/Source/NSWindow.m b/Source/NSWindow.m
-index b6856de..a168114 100644
+index 6f98c438a..c3fa881ee 100644
 --- a/Source/NSWindow.m
 +++ b/Source/NSWindow.m
-@@ -3315,6 +3315,14 @@ release later (unless we're supposed to release ourselves when
+@@ -3315,6 +3315,8 @@ release later (unless we're supposed to release ourselves when
          {
            RETAIN(self);
          }
-+      /* The controller lets go of itself as the notification is posted (it
-+         leaves its document) and the delegate may go with it; the window's
-+         views (split views, outlines) have them for delegates still, and
-+         ordering out may ask them (a window losing focus resets its cursor
-+         rectangles at once on Windows).  They go with this pool, when the
-+         window has closed. */
 +      AUTORELEASE(RETAIN(_windowController));
 +      AUTORELEASE(RETAIN(_delegate));
  
@@ -52,17 +46,12 @@ index b6856de..a168114 100644
        _f.has_opened = NO;
 diff --git a/Tests/gui/NSWindowController/closeKeepsController.m b/Tests/gui/NSWindowController/closeKeepsController.m
 new file mode 100644
-index 0000000..4daa16d
+index 000000000..b1d039e6c
 --- /dev/null
 +++ b/Tests/gui/NSWindowController/closeKeepsController.m
-@@ -0,0 +1,90 @@
-+/* A document's window controller lives until its window has closed.  The
-+   controller leaves its document when the window says it will close, and
-+   the document held it; it was released when that notification had been
-+   posted, before the window ordered itself out, while the window's views
-+   (a split view, an outline) still had it for their delegate.  On Windows
-+   a window losing focus as it is ordered out resets its cursor rectangles
-+   at once, and a split view asked its released delegate for its divider. */
+@@ -0,0 +1,85 @@
++/* A document's window controller is still there when its closing window
++   is ordered out, and goes once the window has closed. */
 +#import "Testing.h"
 +#import <Foundation/NSAutoreleasePool.h>
 +#import <Foundation/NSGeometry.h>

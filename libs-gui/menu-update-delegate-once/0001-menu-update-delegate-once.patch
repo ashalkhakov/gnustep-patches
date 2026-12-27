@@ -1,4 +1,4 @@
-From 98803553c822a935c51b833887b9d01e6bf0c2d5 Mon Sep 17 00:00:00 2001
+From 86ad44dd8a2cd3192d9137f7a80cb4f7e79ad62f Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Thu, 5 Nov 2026 14:49:40 +0000
 Subject: [PATCH] NSMenu: a delegate's update does not ask it to update the
@@ -9,67 +9,66 @@ Subject: [PATCH] NSMenu: a delegate's update does not ask it to update the
 there, adding, removing and changing items, reaches -itemChanged:, which
 calls -update, which asked the delegate again: a delegate rebuilding its
 items was asked once more for each of them, and a menu redrawn as its
-items change, as a menu in a window (a Windows theme's) is, asked it
-without end.  Applications guarded their delegates against it.
+items change, as a menu in a window is, asked it without end.
 
 On macOS 15 -update does not ask the delegate at all; it is asked when
 the menu is about to be shown, once.  GNUstep keeps asking it from
--update, but now once: while a menu's delegate updates it, the changes
-it makes do not ask it again.  A change made outside the delegate's
-update still does.
+-update, but now once: while a menu's delegate updates it, which a new
+flag of the menu's records, the changes it makes do not ask it again.  A
+change made outside the delegate's update still does.  The flag takes one
+of the unused bits, so the menu's instance size is unchanged.
 
-Tests/gui/NSMenu/delegateUpdate.m checks this; it passes with the change,
-and without it 3 of its 4 checks fail.  The rest of the NSMenu and
-NSMenuItem tests pass as before.
+Tests/gui/NSMenu/delegateUpdate.m checks this.  Without the change 3 of
+its 4 checks fail; with it they pass, and so do the other NSMenu and
+NSMenuItem tests.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Patch done with help of AI.
 ---
- Source/NSMenu.m                   | 29 ++++++++++
- Tests/gui/NSMenu/delegateUpdate.m | 90 +++++++++++++++++++++++++++++++
- 2 files changed, 119 insertions(+)
+ Headers/AppKit/NSMenu.h           |  3 +-
+ Source/NSMenu.m                   | 20 +++++++
+ Tests/gui/NSMenu/delegateUpdate.m | 87 +++++++++++++++++++++++++++++++
+ 3 files changed, 109 insertions(+), 1 deletion(-)
  create mode 100644 Tests/gui/NSMenu/delegateUpdate.m
 
+diff --git a/Headers/AppKit/NSMenu.h b/Headers/AppKit/NSMenu.h
+index f435eea37..a998be7e5 100644
+--- a/Headers/AppKit/NSMenu.h
++++ b/Headers/AppKit/NSMenu.h
+@@ -407,7 +407,8 @@ APPKIT_EXPORT_CLASS
+     unsigned int transient: 1;
+     unsigned int horizontal: 1;
+     unsigned int mainMenuChanged: 1;
+-		unsigned int unused: 25;
++    unsigned int delegateUpdating: 1;
++		unsigned int unused: 24;
+   } _menu;
+ 
+ @protected
 diff --git a/Source/NSMenu.m b/Source/NSMenu.m
-index 927d9cdba..4040ce815 100644
+index c59bad8b9..960c99f2c 100644
 --- a/Source/NSMenu.m
 +++ b/Source/NSMenu.m
-@@ -39,6 +39,7 @@
- #import <Foundation/NSCharacterSet.h>
- #import <Foundation/NSDebug.h>
- #import <Foundation/NSException.h>
-+#import <Foundation/NSHashTable.h>
- #import <Foundation/NSProcessInfo.h>
- #import <Foundation/NSString.h>
- #import <Foundation/NSNotification.h>
-@@ -943,6 +944,34 @@ static BOOL menuBarVisible = YES;
+@@ -952,6 +952,26 @@ - (void) _updateSubmenu
  }
  
  - (void) _updateMenuWithDelegate
 +{
-+  /* The changes a delegate makes while it updates the menu (adding,
-+     removing and changing items) do not ask it to update the menu again. */
-+  static NSHashTable *updating = nil;
-+
-+  if (updating == nil)
-+    {
-+      updating = NSCreateHashTable(NSNonOwnedPointerHashCallBacks, 0);
-+    }
-+  if (NSHashGet(updating, self) != NULL)
++  if (_menu.delegateUpdating)
 +    {
 +      return;
 +    }
-+  NSHashInsert(updating, self);
++  _menu.delegateUpdating = 1;
 +  NS_DURING
 +    {
 +      [self _askDelegateToUpdate];
 +    }
 +  NS_HANDLER
 +    {
-+      NSHashRemove(updating, self);
++      _menu.delegateUpdating = 0;
 +      [localException raise];
 +    }
 +  NS_ENDHANDLER
-+  NSHashRemove(updating, self);
++  _menu.delegateUpdating = 0;
 +}
 +
 +- (void) _askDelegateToUpdate
@@ -78,16 +77,13 @@ index 927d9cdba..4040ce815 100644
      {
 diff --git a/Tests/gui/NSMenu/delegateUpdate.m b/Tests/gui/NSMenu/delegateUpdate.m
 new file mode 100644
-index 000000000..afeb7bac6
+index 000000000..5e866c5d2
 --- /dev/null
 +++ b/Tests/gui/NSMenu/delegateUpdate.m
-@@ -0,0 +1,90 @@
+@@ -0,0 +1,87 @@
 +/* A menu's delegate that fills it in -menuNeedsUpdate: is asked once for
-+   an update, not again for each item it adds or changes there: the
-+   changes it makes to the menu while it updates it do not update it
-+   anew.  Without that a delegate rebuilding its items was asked again
-+   for every item, and a menu redrawn as its items change (in a window,
-+   as a Windows theme draws it) asked it without end. */
++   an update, not again for each item it adds or changes there; a change
++   made outside its update asks it again, once. */
 +#include "Testing.h"
 +
 +#include <Foundation/NSAutoreleasePool.h>
@@ -173,5 +169,5 @@ index 000000000..afeb7bac6
 +  return 0;
 +}
 -- 
-2.43.0
+2.50.1 (Apple Git-155)
 
