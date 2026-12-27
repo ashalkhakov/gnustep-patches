@@ -53,7 +53,7 @@ repository holds a copy of the patch, only this one.
 | `quick-click-order` | libs-back | test | not sent yet | (none: UDCodeKit and UDQuakeTools use it from here) |
 | `binding-to-many-mutation` | libs-gui | test | not sent yet | (none: UDQuakeTools uses it from here) |
 | `controller-selection-markers` | libs-gui | test | not sent yet | (none: bound controls show AppKit's placeholders from here) |
-| `window-close-keeps-controller` | libs-gui | test | not sent yet | (none: UDQuakeTools' Quarry uses it from here) |
+| `window-close-keeps-controller` | libs-gui | test | [#1098](https://github.com/gnustep/libs-gui/pull/1098) | (none: UDQuakeTools' Quarry uses it from here) |
 | `nsopen-windows-path` | libs-gui | test | not sent yet | (none: ORMDesigner on Windows uses it from here) |
 | `document-legacy-forwards` | libs-gui | test | not sent yet | (none: ORMDesigner on Windows uses it from here) |
 | `layoutmanager-should-set-line-fragment-rect` | libs-gui | test | not sent yet | (none: UDCode's diff editor will use it from here) |
@@ -106,7 +106,7 @@ repository holds a copy of the patch, only this one.
 | `workspace-open-url-quietly` | libs-gui | test | not sent yet | (none: every app uses it from here) |
 | `tableview-click-below-rows` | libs-gui | test | not sent yet | (none: UDQuakeTools uses it from here) |
 | `splitview-adjust-last-subview` | libs-gui | test | not sent yet | (none: FreeCoreData's ModelBuilder uses it from here) |
-| `menu-update-delegate-once` | libs-gui | test | not sent yet | (none: FreeCoreData's ModelBuilder uses it from here) |
+| `menu-update-delegate-once` | libs-gui | test | [#1099](https://github.com/gnustep/libs-gui/pull/1099) | (none: FreeCoreData's ModelBuilder uses it from here) |
 | `predicate-editor-criteria` | libs-gui | test | not sent yet | (none: FreeCoreData's ModelBuilder uses it from here) |
 | `popup-button-state-image` | libs-gui | test | not sent yet | (none: every app with a pop-up from a nib uses it from here) |
 | `supplemental-target` | libs-gui | test | not sent yet | (none: UDCode uses it from here) |
