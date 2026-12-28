@@ -104,7 +104,7 @@ repository holds a copy of the patch, only this one.
 | `win32-own-windows` | libs-back | test | not sent yet | (none: UDCode on Windows uses it from here) |
 | `gpbs-auto-stop` | libs-back | test | not sent yet | (none: RDLKit's designer tests use it from here) |
 | `workspace-open-url-quietly` | libs-gui | test | not sent yet | (none: every app uses it from here) |
-| `tableview-click-below-rows` | libs-gui | test | not sent yet | (none: UDQuakeTools uses it from here) |
+| `tableview-deselect-below-rows` | libs-gui | test | not sent yet (goes on top of #982) | (none: UDQuakeTools uses it from here) |
 | `splitview-adjust-last-subview` | libs-gui | test | not sent yet | (none: FreeCoreData's ModelBuilder uses it from here) |
 | `predicate-editor-criteria` | libs-gui | test | not sent yet | (none: FreeCoreData's ModelBuilder uses it from here) |
 | `popup-button-state-image` | libs-gui | test | not sent yet | (none: every app with a pop-up from a nib uses it from here) |
