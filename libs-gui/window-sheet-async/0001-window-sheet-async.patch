@@ -1,4 +1,4 @@
-From a115a755598e7b32c320f2d52ff0f4d1786e61db Mon Sep 17 00:00:00 2001
+From 99c3b16e17d94ed519af67944ebdaa04cd915b86 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Thu, 17 Dec 2026 16:17:13 +0000
 Subject: [PATCH] Sheets return at once, as on macOS
@@ -59,17 +59,17 @@ Patch done with help of AI.
  Source/NSApplication.m           |  48 ++++-
  Source/NSOpenPanel.m             |   3 +-
  Source/NSPageLayout.m            |  19 +-
- Source/NSPrintOperation.m        |   2 +-
- Source/NSPrintPanel.m            |  15 +-
+ Source/NSPrintOperation.m        |  18 +-
+ Source/NSPrintPanel.m            |  17 +-
  Source/NSSavePanel.m             |  49 +++--
  Source/NSWindow.m                | 182 +++++++++++++++++--
  Tests/gui/NSApplication/sheets.m | 303 +++++++++++++++++++++++++++++++
  Tests/gui/NSWindow/sheetAPI.m    | 235 ++++++++++++++++--------
- 10 files changed, 835 insertions(+), 189 deletions(-)
+ 10 files changed, 844 insertions(+), 198 deletions(-)
  create mode 100644 Tests/gui/NSApplication/sheets.m
 
 diff --git a/Source/NSAlert.m b/Source/NSAlert.m
-index 70f8cf9..7e4042a 100644
+index 70f8cf95f..7e4042afe 100644
 --- a/Source/NSAlert.m
 +++ b/Source/NSAlert.m
 @@ -823,7 +823,14 @@ - (void) buttonAction: (id)sender
@@ -311,7 +311,7 @@ index 70f8cf9..7e4042a 100644
  
  - (id) window
 diff --git a/Source/NSApplication.m b/Source/NSApplication.m
-index 0ae4fcf..f164b19 100644
+index 0ae4fcfbe..f164b19be 100644
 --- a/Source/NSApplication.m
 +++ b/Source/NSApplication.m
 @@ -397,6 +397,13 @@ - (BOOL) _hasTitleWithRepresentedFilename;
@@ -400,7 +400,7 @@ index 0ae4fcf..f164b19 100644
    [self stopModalWithCode: returnCode];
  }
 diff --git a/Source/NSOpenPanel.m b/Source/NSOpenPanel.m
-index 1b5d084..22d36db 100644
+index fe0b4d6b2..da5157457 100644
 --- a/Source/NSOpenPanel.m
 +++ b/Source/NSOpenPanel.m
 @@ -81,6 +81,7 @@ - (void) _reloadBrowser;
@@ -421,7 +421,7 @@ index 1b5d084..22d36db 100644
    [self close];
  }
 diff --git a/Source/NSPageLayout.m b/Source/NSPageLayout.m
-index 2ccc47c..456c9b2 100644
+index 2ccc47c2e..456c9b279 100644
 --- a/Source/NSPageLayout.m
 +++ b/Source/NSPageLayout.m
 @@ -146,6 +146,7 @@ -(NSPageLayout*) panel;
@@ -469,41 +469,58 @@ index 2ccc47c..456c9b2 100644
  
  -(void) printerPopUpClicked: (id)sender
 diff --git a/Source/NSPrintOperation.m b/Source/NSPrintOperation.m
-index 0d72e67..6b325d3 100644
+index 8808816dc..51d245546 100644
 --- a/Source/NSPrintOperation.m
 +++ b/Source/NSPrintOperation.m
-@@ -555,7 +555,6 @@ - (void)runOperationModalForWindow: (NSWindow *)docWindow
-                   didEndSelector: 
-                           @selector(_printOperationDidRun:returnCode:contextInfo:)
-                       contextInfo: contextInfo];
--  [panel setAccessoryView: nil];
+@@ -604,15 +604,6 @@ - (void)runOperationModalForWindow: (NSWindow *)docWindow
+         [self _printOperationDidRun: self returnCode: NSCancelButton contextInfo: contextInfo];
+     }
+   NS_ENDHANDLER
+-  NS_DURING
+-    {
+-      [panel setAccessoryView: nil];
+-    }
+-  NS_HANDLER
+-    {
+-      NSLog(@"Print-panel cleanup failed: %@", localException);
+-    }
+-  NS_ENDHANDLER
+   RELEASE(self);
  }
  
- - (BOOL)canSpawnSeparateThread
-@@ -711,6 +710,7 @@ - (void)_printOperationDidRun:(NSPrintOperation *)printOperation
-   NSMutableDictionary *dict;
-   void (*didRun)(id, SEL, NSPrintOperation *, BOOL, void *);
+@@ -906,6 +897,15 @@ - (void)_printOperationDidRun:(NSPrintOperation *)printOperation
+ {
+   NSValue *context = [NSValue valueWithPointer: contextInfo];
  
-+  [[self printPanel] setAccessoryView: nil];
-   if (returnCode == NSOKButton)
++  NS_DURING
++    {
++      [[self printPanel] setAccessoryView: nil];
++    }
++  NS_HANDLER
++    {
++      NSLog(@"Print-panel cleanup failed: %@", localException);
++    }
++  NS_ENDHANDLER
+   _flags.modal_started = YES;
+   if (returnCode != NSOKButton)
      {
-       if ([self _runOperation])
 diff --git a/Source/NSPrintPanel.m b/Source/NSPrintPanel.m
-index e0762dc..427cc2e 100644
+index 6fe9f54a8..bbb4299d4 100644
 --- a/Source/NSPrintPanel.m
 +++ b/Source/NSPrintPanel.m
-@@ -330,9 +330,6 @@ - (void) beginSheetWithPrintInfo: (NSPrintInfo *)printInfo
+@@ -393,10 +393,6 @@ - (void) beginSheetWithPrintInfo: (NSPrintInfo *)printInfo
           modalDelegate: delegate
           didEndSelector: didEndSelector
           contextInfo: contextInfo];
 -  [_optionPanel orderOut: self];
 -  DESTROY(_printInfo);
+-  [[self _panelAccessory] updateWithPrintInfo: nil];
 -  [self orderOut: self];
  }
  
  - (void) _changeSaveType: (id)sender
-@@ -436,7 +433,17 @@ the print panel (don't stop the modal session) */
-   // FIXME
+@@ -500,7 +496,18 @@ the print panel (don't stop the modal session) */
+   [self makeFirstResponder: self];
    [self _finalWritePrintInfo: _printInfo];
  
 -  [NSApp stopModalWithCode: (_picked == NSCancelButton) ? NSCancelButton :  NSOKButton];
@@ -511,6 +528,7 @@ index e0762dc..427cc2e 100644
 +    {
 +      [_optionPanel orderOut: self];
 +      DESTROY(_printInfo);
++      [[self _panelAccessory] updateWithPrintInfo: nil];
 +      [NSApp endSheet: self
 +	   returnCode: (_picked == NSCancelButton) ? NSCancelButton : NSOKButton];
 +    }
@@ -522,7 +540,7 @@ index e0762dc..427cc2e 100644
  
  - (void) _pickedPrinter: (id)sender
 diff --git a/Source/NSSavePanel.m b/Source/NSSavePanel.m
-index 4033e08..05ce261 100644
+index 4033e083b..05ce261a2 100644
 --- a/Source/NSSavePanel.m
 +++ b/Source/NSSavePanel.m
 @@ -122,12 +122,31 @@ - (void) _selectTextInColumn: (int)column;
@@ -609,7 +627,7 @@ index 4033e08..05ce261 100644
    [_okButton setEnabled: NO];
    [self close];
 diff --git a/Source/NSWindow.m b/Source/NSWindow.m
-index e77f989..f7f0696 100644
+index c88638f24..bb931fe96 100644
 --- a/Source/NSWindow.m
 +++ b/Source/NSWindow.m
 @@ -733,6 +733,29 @@ - (void) setTitle: (NSString*)aString
@@ -642,7 +660,7 @@ index e77f989..f7f0696 100644
  @implementation NSWindow
  
  /*
-@@ -3513,6 +3536,11 @@ - (void) performClose: (id)sender
+@@ -3510,6 +3533,11 @@ - (void) performClose: (id)sender
  	return;
      }
  
@@ -654,7 +672,7 @@ index e77f989..f7f0696 100644
    /* self must have a close button in order to be closed */
    if (!(_styleMask & NSClosableWindowMask))
      {
-@@ -3865,6 +3893,11 @@ - (void) keyDown: (NSEvent*)theEvent
+@@ -3862,6 +3890,11 @@ - (void) keyDown: (NSEvent*)theEvent
            // NB: The following *never* returns.
            [NSApp abortModal];
          }
@@ -666,7 +684,7 @@ index e77f989..f7f0696 100644
        return;
      }
  
-@@ -4195,6 +4228,16 @@ window that has been ordered out (and thus is logically invisible). We
+@@ -4192,6 +4225,16 @@ window that has been ordered out (and thus is logically invisible). We
        return;
      }
  
@@ -683,7 +701,7 @@ index e77f989..f7f0696 100644
    switch (type)
      {
        case NSLeftMouseDown:
-@@ -6129,34 +6172,145 @@ - (void) endSheet: (NSWindow *)sheet
+@@ -6130,34 +6173,145 @@ - (void) endSheet: (NSWindow *)sheet
  
  - (void) endSheet: (NSWindow *)sheet returnCode: (NSModalResponse)returnCode
  {
@@ -845,7 +863,7 @@ index e77f989..f7f0696 100644
  - (CGFloat) backingScaleFactor
 diff --git a/Tests/gui/NSApplication/sheets.m b/Tests/gui/NSApplication/sheets.m
 new file mode 100644
-index 0000000..13c437f
+index 000000000..13c437f53
 --- /dev/null
 +++ b/Tests/gui/NSApplication/sheets.m
 @@ -0,0 +1,303 @@
@@ -1153,7 +1171,7 @@ index 0000000..13c437f
 +  return 0;
 +}
 diff --git a/Tests/gui/NSWindow/sheetAPI.m b/Tests/gui/NSWindow/sheetAPI.m
-index 6aa5faf..3392ddf 100644
+index 6aa5faf0b..3392ddf1b 100644
 --- a/Tests/gui/NSWindow/sheetAPI.m
 +++ b/Tests/gui/NSWindow/sheetAPI.m
 @@ -1,15 +1,14 @@
