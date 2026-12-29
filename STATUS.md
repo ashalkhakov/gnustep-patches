@@ -12,7 +12,7 @@ works.
 
 ## Carried
 
-99 fixes.  "Used by" names who needs it; "(none: …)" means no other
+100 fixes.  "Used by" names who needs it; "(none: …)" means no other
 repository holds a copy of the patch, only this one.
 
 | Fix | Project | Test | Pull request | Used by |
@@ -103,6 +103,7 @@ repository holds a copy of the patch, only this one.
 | `win32-window-icon` | libs-back | test | not sent yet | (none: every Windows app uses it from here) |
 | `win32-own-windows` | libs-back | test | not sent yet | (none: UDCode on Windows uses it from here) |
 | `gpbs-auto-stop` | libs-back | test | not sent yet | (none: RDLKit's designer tests use it from here) |
+| `headless-cairo` | libs-back | test | not sent yet | (none: LogBook's server will print labels with it from here) |
 | `workspace-open-url-quietly` | libs-gui | test | not sent yet | (none: every app uses it from here) |
 | `tableview-deselect-below-rows` | libs-gui | test | not sent yet (goes on top of #982) | (none: UDQuakeTools uses it from here) |
 | `splitview-adjust-last-subview` | libs-gui | test | not sent yet | (none: FreeCoreData's ModelBuilder uses it from here) |
