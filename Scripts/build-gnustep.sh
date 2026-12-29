@@ -358,6 +358,12 @@ build_libs_back() {
     fetch libs-back https://github.com/gnustep/libs-back.git
     apply_patches_for libs-back "$SOURCES/libs-back"
     gnustep_sh
+    # Copied before configure leaves its marks in it (see below).
+    headless=$SOURCES/libs-back-headless
+    if [ "$WINDOWS" = 0 ] && [ ! -d "$headless" ]; then
+        cp -R "$SOURCES/libs-back" "$headless"
+        rm -rf "$headless/.git"
+    fi
     configure_in "$SOURCES/libs-back" --prefix="$PREFIX" --enable-graphics=cairo
     (cd "$SOURCES/libs-back" && make -j"$JOBS" && make install)
 
@@ -365,6 +371,15 @@ build_libs_back() {
     if [ -n "$bundle" ]; then
         ln -sfn "$(basename "$bundle")" "$(dirname "$bundle")/libgnustep-back.bundle"
         ln -sfn "$(basename "$bundle")" "$(dirname "$bundle")/back.bundle"
+    fi
+
+    # A second backend beside the display's, for a server that draws PDFs and
+    # has no display: chosen by the default GSBackend, libgnustep-headless.
+    # Only the bundle: gpbs and the fonts are the first one's.
+    if [ "$WINDOWS" = 0 ]; then
+        configure_in "$headless" --prefix="$PREFIX" --enable-server=headless \
+            --enable-graphics=cairo --with-name=headless --without-x
+        (cd "$headless" && make -j"$JOBS" && make -C Source install)
     fi
 }
 
@@ -574,6 +589,10 @@ verify() {
                 back=$(find "$PREFIX" -path '*libgnustep-back-*.bundle/libgnustep-back-*' -type f | head -n 1)
                 if [ -n "$back" ] && ! symbols_of "$back" | grep -q glX; then
                     echo "verify: $back has no GLX (is libgl-dev installed?)" >&2
+                    failed=1
+                fi
+                if ! find "$PREFIX" -name 'libgnustep-headless-*.bundle' | grep -q .; then
+                    echo "verify: no headless backend bundle in $PREFIX" >&2
                     failed=1
                 fi
             fi

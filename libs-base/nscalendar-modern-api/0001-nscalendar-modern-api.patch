@@ -1,34 +1,28 @@
-From a4039465f8b88ddcdafcf0ed9ae37871cf744fa2 Mon Sep 17 00:00:00 2001
+From 4bad5648eda7b0025aa56c022fef3802718b7049 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Tue, 20 Oct 2026 12:15:15 +0500
 Subject: [PATCH] NSCalendar: the 10.9 methods and searches
 
-What NSCalendar still lacked of the API macOS added in 10.9, as five
+What NSCalendar still lacks of the API macOS added in 10.9, as four
 changes, each building on the one before:
 
-1. The methods that make dates and components:
-   -dateWithEra:year:month:day:hour:minute:second:nanosecond:,
-   -dateWithEra:yearForWeekOfYear:weekOfYear:weekday:...,
-   -dateByAddingUnit:value:toDate:options:,
-   -components:fromDateComponents:toDateComponents:options:,
-   -componentsInTimeZone:fromDate: and -minimumRangeOfUnit:.
-2. The start of a day and comparison to a unit: -startOfDayForDate:,
+1. The start of a day and comparison to a unit: -startOfDayForDate:,
    -compareDate:toDate:toUnitGranularity:,
    -isDate:equalToDate:toUnitGranularity:, -isDate:inSameDayAsDate:,
    -isDateInToday:, -isDateInYesterday: and -isDateInTomorrow:.
-3. Weekends, from ICU's data for the locale's region: -isDateInWeekend:,
+2. Weekends, from ICU's data for the locale's region: -isDateInWeekend:,
    -rangeOfWeekendStartDate:interval:containingDate: and
    -nextWeekendStartDate:interval:options:afterDate:.
-4. The searches: -nextDateAfterDate:matchingComponents:options: and its
+3. The searches: -nextDateAfterDate:matchingComponents:options: and its
    covers -nextDateAfterDate:matchingUnit:value:options: and
    -nextDateAfterDate:matchingHour:minute:second:options:.
-5. -enumerateDatesStartingAfterDate:matchingComponents:options:usingBlock:,
+4. -enumerateDatesStartingAfterDate:matchingComponents:options:usingBlock:,
    -dateBySettingUnit:value:ofDate:options:,
    -dateBySettingHour:minute:second:ofDate:options: and
    -date:matchesComponents:.
 
 Two tests hold what macOS 15 returns: Tests/base/NSCalendar/features-10-9.m
-for 1-3 and nextDate.m (139 searches and the rest) for 4-5.  Where macOS is
+for 1-2 and nextDate.m (139 searches and the rest) for 3-4.  Where macOS is
 not consistent with itself (some backward searches; a quarter compared as
 a day) the patch does not follow it.
 
@@ -38,16 +32,15 @@ NSCalendarUnitDayOfYear.
 
 Patch done with help of AI.
 ---
- Headers/Foundation/NSCalendar.h       |  176 +++-
- Source/NSCalendar.m                   |  884 ++++++++++++++++++-
- Tests/base/NSCalendar/features-10-9.m |  555 ++++++++++++
+ Headers/Foundation/NSCalendar.h       |  126 ++-
+ Source/NSCalendar.m                   |  782 ++++++++++++++++-
+ Tests/base/NSCalendar/features-10-9.m |  283 ++++++-
  Tests/base/NSCalendar/nextDate.m      | 1123 +++++++++++++++++++++++++
- 4 files changed, 2733 insertions(+), 5 deletions(-)
- create mode 100644 Tests/base/NSCalendar/features-10-9.m
+ 4 files changed, 2310 insertions(+), 4 deletions(-)
  create mode 100644 Tests/base/NSCalendar/nextDate.m
 
 diff --git a/Headers/Foundation/NSCalendar.h b/Headers/Foundation/NSCalendar.h
-index bf6566849..614e25fbf 100644
+index 33a33da62..614e25fbf 100644
 --- a/Headers/Foundation/NSCalendar.h
 +++ b/Headers/Foundation/NSCalendar.h
 @@ -30,6 +30,7 @@
@@ -77,59 +70,22 @@ index bf6566849..614e25fbf 100644
  GS_EXPORT_CLASS
  @interface NSCalendar : NSObject <NSCoding, NSCopying>
  {
-@@ -360,6 +364,11 @@ GS_EXPORT_CLASS
- /**
-  * Returns the minimum range of unit.
-  */
-+- (NSRange) minimumRangeOfUnit: (NSCalendarUnit)unit;
-+
-+/**
-+ * Obsolete spelling of -minimumRangeOfUnit:.
-+ */
- - (NSRange) minimumRangeofUnit: (NSCalendarUnit)unit;
+@@ -454,12 +458,67 @@ yearForWeekOfYear: (NSInteger *)yearValuePointer
+                   second: (NSInteger)secondValue
+               nanosecond: (NSInteger)nanosecondValue;
  
- /**
-@@ -424,6 +433,171 @@ yearForWeekOfYear: (NSInteger *)yearValuePointer
-  */
- - (NSInteger) component: (NSCalendarUnit)unit 
-                fromDate: (NSDate *)date;
-+
-+/** Returns the date made of the given components, as
-+ * -dateFromComponents: would.
-+ */
-+- (NSDate *) dateWithEra: (NSInteger)eraValue
-+                    year: (NSInteger)yearValue
-+                   month: (NSInteger)monthValue
-+                     day: (NSInteger)dayValue
-+                    hour: (NSInteger)hourValue
-+                  minute: (NSInteger)minuteValue
-+                  second: (NSInteger)secondValue
-+              nanosecond: (NSInteger)nanosecondValue;
-+
-+/** Returns the date made of the given week-based components, as
-+ * -dateFromComponents: would.
-+ */
-+- (NSDate *) dateWithEra: (NSInteger)eraValue
-+       yearForWeekOfYear: (NSInteger)yearValue
-+              weekOfYear: (NSInteger)weekValue
-+                 weekday: (NSInteger)weekdayValue
-+                    hour: (NSInteger)hourValue
-+                  minute: (NSInteger)minuteValue
-+                  second: (NSInteger)secondValue
-+              nanosecond: (NSInteger)nanosecondValue;
-+
 +/** Returns the first moment of the day containing date.  Where the day
 + * has no midnight, that is the first moment which exists; where it has
 + * two, the first of them.
 + */
 +- (NSDate *) startOfDayForDate: (NSDate *)date;
 +
-+/** Returns all the components of date, as if the receiver were in the
-+ * time zone tz, with the calendar and time zone set.
-+ */
-+- (NSDateComponents *) componentsInTimeZone: (NSTimeZone *)tz
-+                                   fromDate: (NSDate *)date;
-+
+ /** Returns all the components of date, as if the receiver were in the
+  * time zone tz, with the calendar and time zone set.
+  */
+ - (NSDateComponents *) componentsInTimeZone: (NSTimeZone *)tz
+                                    fromDate: (NSDate *)date;
+ 
 +/** Compares two dates down to the given unit; smaller units are ignored.
 + */
 +- (NSComparisonResult) compareDate: (NSDate *)date1
@@ -179,20 +135,13 @@ index bf6566849..614e25fbf 100644
 +                      options: (NSCalendarOptions)options
 +                    afterDate: (NSDate *)date;
 +
-+/** Returns the difference between the dates the two sets of components
-+ * describe, in the given units.
-+ */
-+- (NSDateComponents *) components: (NSCalendarUnit)unitFlags
-+               fromDateComponents: (NSDateComponents *)startingDateComp
-+                 toDateComponents: (NSDateComponents *)resultDateComp
-+                          options: (NSCalendarOptions)options;
-+
-+/** Returns date with value added to the given unit.
-+ */
-+- (NSDate *) dateByAddingUnit: (NSCalendarUnit)unit
-+                        value: (NSInteger)value
-+                       toDate: (NSDate *)date
-+                      options: (NSCalendarOptions)options;
+ /** Returns the difference between the dates the two sets of components
+  * describe, in the given units.
+  */
+@@ -474,6 +533,71 @@ yearForWeekOfYear: (NSInteger *)yearValuePointer
+                         value: (NSInteger)value
+                        toDate: (NSDate *)date
+                       options: (NSCalendarOptions)options;
 +
 +/** Calls block with each date after start (or before it, with
 + * NSCalendarSearchBackwards) which matches comps, until the block sets
@@ -262,7 +211,7 @@ index bf6566849..614e25fbf 100644
  
  @end
 diff --git a/Source/NSCalendar.m b/Source/NSCalendar.m
-index 007bf48af..82a7a7e60 100644
+index ea32dd1bd..82a7a7e60 100644
 --- a/Source/NSCalendar.m
 +++ b/Source/NSCalendar.m
 @@ -22,6 +22,7 @@
@@ -676,66 +625,10 @@ index 007bf48af..82a7a7e60 100644
  /* The first day of the unit containing d, and the first day after it. */
  static BOOL
  _unitDays(UCalendar *cal, NSCalendarUnit unit, const GSDay *d,
-@@ -1131,6 +1512,11 @@ - (NSRange) maximumRangeOfUnit: (NSCalendarUnit) unit
+@@ -1434,6 +1815,20 @@ - (NSDate*) dateWithEra: (NSInteger)eraValue
+   return [self dateFromComponents: comps];
  }
  
- - (NSRange) minimumRangeofUnit: (NSCalendarUnit) unit
-+{
-+  return [self minimumRangeOfUnit: unit];
-+}
-+
-+- (NSRange) minimumRangeOfUnit: (NSCalendarUnit) unit
- {
-   NSRange result = NSMakeRange (0, 0);
- #if GS_USE_ICU == 1
-@@ -1385,6 +1771,494 @@ - (BOOL) isEqual: (id) obj
- #endif
- }
- 
-+- (NSDate*) dateWithEra: (NSInteger)eraValue
-+                   year: (NSInteger)yearValue
-+                  month: (NSInteger)monthValue
-+                    day: (NSInteger)dayValue
-+                   hour: (NSInteger)hourValue
-+                 minute: (NSInteger)minuteValue
-+                 second: (NSInteger)secondValue
-+             nanosecond: (NSInteger)nanosecondValue
-+{
-+  NSDateComponents	*comps = AUTORELEASE([NSDateComponents new]);
-+
-+  [comps setEra: eraValue];
-+  [comps setYear: yearValue];
-+  [comps setMonth: monthValue];
-+  [comps setDay: dayValue];
-+  [comps setHour: hourValue];
-+  [comps setMinute: minuteValue];
-+  [comps setSecond: secondValue];
-+  [comps setNanosecond: nanosecondValue];
-+  return [self dateFromComponents: comps];
-+}
-+
-+- (NSDate*) dateWithEra: (NSInteger)eraValue
-+      yearForWeekOfYear: (NSInteger)yearValue
-+             weekOfYear: (NSInteger)weekValue
-+                weekday: (NSInteger)weekdayValue
-+                   hour: (NSInteger)hourValue
-+                 minute: (NSInteger)minuteValue
-+                 second: (NSInteger)secondValue
-+             nanosecond: (NSInteger)nanosecondValue
-+{
-+  NSDateComponents	*comps = AUTORELEASE([NSDateComponents new]);
-+
-+  [comps setEra: eraValue];
-+  [comps setYearForWeekOfYear: yearValue];
-+  [comps setWeekOfYear: weekValue];
-+  [comps setWeekday: weekdayValue];
-+  [comps setHour: hourValue];
-+  [comps setMinute: minuteValue];
-+  [comps setSecond: secondValue];
-+  [comps setNanosecond: nanosecondValue];
-+  return [self dateFromComponents: comps];
-+}
-+
 +- (NSDate*) startOfDayForDate: (NSDate*)date
 +{
 +  NSDate	*start = nil;
@@ -750,22 +643,13 @@ index 007bf48af..82a7a7e60 100644
 +  return nil;
 +}
 +
-+- (NSDateComponents*) componentsInTimeZone: (NSTimeZone*)tz
-+                                  fromDate: (NSDate*)date
-+{
-+  NSCalendar	*cal = AUTORELEASE([self copy]);
-+
-+  [cal setTimeZone: tz];
-+  return [cal components: NSCalendarUnitEra | NSCalendarUnitYear
-+    | NSCalendarUnitMonth | NSCalendarUnitDay | NSCalendarUnitHour
-+    | NSCalendarUnitMinute | NSCalendarUnitSecond | NSCalendarUnitWeekday
-+    | NSCalendarUnitWeekdayOrdinal | NSCalendarUnitQuarter
-+    | NSCalendarUnitWeekOfMonth | NSCalendarUnitWeekOfYear
-+    | NSCalendarUnitYearForWeekOfYear | NSCalendarUnitNanosecond
-+    | NSCalendarUnitCalendar | NSCalendarUnitTimeZone
-+                fromDate: date];
-+}
-+
+ - (NSDateComponents*) componentsInTimeZone: (NSTimeZone*)tz
+                                   fromDate: (NSDate*)date
+ {
+@@ -1450,6 +1845,214 @@ - (NSDateComponents*) componentsInTimeZone: (NSTimeZone*)tz
+                 fromDate: date];
+ }
+ 
 +- (NSComparisonResult) compareDate: (NSDate*)date1
 +                            toDate: (NSDate*)date2
 +                 toUnitGranularity: (NSCalendarUnit)unit
@@ -974,35 +858,13 @@ index 007bf48af..82a7a7e60 100644
 +#endif
 +}
 +
-+- (NSDateComponents*) components: (NSCalendarUnit)unitFlags
-+              fromDateComponents: (NSDateComponents*)startingDateComp
-+                toDateComponents: (NSDateComponents*)resultDateComp
-+                         options: (NSCalendarOptions)options
-+{
-+  NSDate	*from = [self dateFromComponents: startingDateComp];
-+  NSDate	*to = [self dateFromComponents: resultDateComp];
-+
-+  if (from == nil || to == nil)
-+    {
-+      return nil;
-+    }
-+  return [self components: unitFlags
-+                 fromDate: from
-+                   toDate: to
-+                  options: options];
-+}
-+
-+- (NSDate*) dateByAddingUnit: (NSCalendarUnit)unit
-+                       value: (NSInteger)value
-+                      toDate: (NSDate*)date
-+                     options: (NSCalendarOptions)options
-+{
-+  NSDateComponents	*comps = AUTORELEASE([NSDateComponents new]);
-+
-+  [comps setValue: value forComponent: unit];
-+  return [self dateByAddingComponents: comps toDate: date options: options];
-+}
-+
+ - (NSDateComponents*) components: (NSCalendarUnit)unitFlags
+               fromDateComponents: (NSDateComponents*)startingDateComp
+                 toDateComponents: (NSDateComponents*)resultDateComp
+@@ -1479,6 +2082,183 @@ - (NSDate*) dateByAddingUnit: (NSCalendarUnit)unit
+   return [self dateByAddingComponents: comps toDate: date options: options];
+ }
+ 
 +- (NSDate*) _nextDateAfterDate: (NSDate*)date
 +            matchingComponents: (NSDateComponents*)comps
 +                       options: (NSCalendarOptions)options
@@ -1183,129 +1045,25 @@ index 007bf48af..82a7a7e60 100644
  - (void) getEra: (NSInteger*)eraValuePointer
             year: (NSInteger*)yearValuePointer
            month: (NSInteger*)monthValuePointer
-@@ -1802,10 +2676,12 @@ - (BOOL) isValidDateInCalendar: (NSCalendar*) calendar
-     }
-   if (my->tz != nil)
-     {
--      calendar = AUTORELEASE([calendar copy]);
--      [calendar setTimeZone: my->tz];
-+      found = [calendar componentsInTimeZone: my->tz fromDate: date];
-+    }
-+  else
-+    {
-+      found = [calendar components: units fromDate: date];
-     }
--  found = [calendar components: units fromDate: date];
-   for (u = 1; u <= units; u <<= 1)
-     {
-       if ((units & u) && [self valueForComponent: u] != NSDateComponentUndefined
 diff --git a/Tests/base/NSCalendar/features-10-9.m b/Tests/base/NSCalendar/features-10-9.m
-new file mode 100644
-index 000000000..8c85661b9
---- /dev/null
+index 85fc419e2..8c85661b9 100644
+--- a/Tests/base/NSCalendar/features-10-9.m
 +++ b/Tests/base/NSCalendar/features-10-9.m
-@@ -0,0 +1,555 @@
-+/*
-+ * features-10-9.m - the 10.9 additions to NSCalendar other than the
-+ * searches.
-+ *
-+ * Every expected value is what macOS 15 returns for the same call, with the
-+ * same calendar (Gregorian, first weekday Sunday, one day in the first
-+ * week) and time zone.  Sao Paulo's clocks skipped midnight on 2017-10-15
-+ * and repeated 23:00 on 2018-02-17; Havana's repeated midnight on
+@@ -6,8 +6,8 @@
+  * same calendar (Gregorian, first weekday Sunday, one day in the first
+  * week) and time zone.  Sao Paulo's clocks skipped midnight on 2017-10-15
+  * and repeated 23:00 on 2018-02-17; Havana's repeated midnight on
+- * 2023-11-05; New York skipped 02:00-03:00 on 2024-03-10 and repeated
+- * 01:00-02:00 on 2024-11-03.
 + * 2023-11-05; Apia skipped 2011-12-30 altogether; New York skipped
 + * 02:00-03:00 on 2024-03-10 and repeated 01:00-02:00 on 2024-11-03.
-+ */
-+#import <Foundation/Foundation.h>
-+#import "Testing.h"
-+
-+#if	defined(GS_USE_ICU)
-+#define	NSCALENDAR_SUPPORTED	GS_USE_ICU
-+#else
-+#define	NSCALENDAR_SUPPORTED	1 /* Assume Apple support */
-+#endif
-+
-+#define	X	NSDateComponentUndefined
-+#define	NONE	(-1.0e300)
-+
-+static NSCalendar	*cal = nil;
-+
-+static void
-+setup(NSString *zone, NSString *locale)
-+{
-+  RELEASE(cal);
-+  cal = [[NSCalendar alloc]
-+    initWithCalendarIdentifier: NSCalendarIdentifierGregorian];
-+  [cal setLocale: AUTORELEASE([[NSLocale alloc]
-+    initWithLocaleIdentifier: locale])];
-+  [cal setTimeZone: [NSTimeZone timeZoneWithName: zone]];
-+  [cal setFirstWeekday: 1];
-+  [cal setMinimumDaysInFirstWeek: 1];
-+}
-+
-+static NSDate *
-+D(NSTimeInterval t)
-+{
-+  return [NSDate dateWithTimeIntervalSince1970: t];
-+}
-+
-+static BOOL
-+is(NSDate *date, NSTimeInterval t)
-+{
-+  if (t == NONE)
-+    {
-+      return date == nil;
-+    }
-+  return date != nil && [date timeIntervalSince1970] == t;
-+}
-+
-+static NSDateComponents *
-+YMD(NSInteger y, NSInteger mo, NSInteger d, NSInteger h, NSInteger mi,
-+  NSInteger s)
-+{
-+  NSDateComponents	*c = AUTORELEASE([NSDateComponents new]);
-+
-+  [c setYear: y];
-+  [c setMonth: mo];
-+  [c setDay: d];
-+  [c setHour: h];
-+  [c setMinute: mi];
-+  [c setSecond: s];
-+  return c;
-+}
-+
-+/* Whether c has exactly the values given for units, and no others. */
-+static BOOL
-+has(NSDateComponents *c, NSCalendarUnit units, const NSInteger *values)
-+{
-+  NSCalendarUnit	u;
-+  int			i = 0;
-+
-+  if (c == nil)
-+    {
-+      return NO;
-+    }
-+  for (u = NSCalendarUnitEra; u <= NSCalendarUnitNanosecond; u <<= 1)
-+    {
-+      if (u == NSWeekCalendarUnit)
-+	{
-+	  continue;
-+	}
-+      if (units & u)
-+	{
-+	  if ([c valueForComponent: u] != values[i++])
-+	    {
-+	      return NO;
-+	    }
-+	}
-+      else if ([c valueForComponent: u] != X)
-+	{
-+	  return NO;
-+	}
-+    }
-+  return YES;
-+}
-+
+  */
+ #import <Foundation/Foundation.h>
+ #import "Testing.h"
+@@ -99,16 +99,295 @@
+   return YES;
+ }
+ 
 +typedef struct {
 +  const char	*zone;
 +  double	date;
@@ -1470,19 +1228,19 @@ index 000000000..8c85661b9
 +  { 1710513930.0, 1678891530.0, NSCalendarUnitNanosecond, 1 },
 +};
 +
-+int main()
-+{
-+  START_SET("NSCalendar 10.9 features")
-+    NSDateComponents	*c;
-+    NSDate		*d;
+ int main()
+ {
+   START_SET("NSCalendar 10.9 features")
+     NSDateComponents	*c;
+     NSDate		*d;
 +    NSDate		*start;
 +    NSTimeInterval	length;
-+    unsigned		i;
+     unsigned		i;
 +    BOOL		ok;
-+
-+    if (!NSCALENDAR_SUPPORTED)
-+      SKIP("NSCalendar not supported\nThe ICU library was not available when GNUstep-base was built")
-+
+ 
+     if (!NSCALENDAR_SUPPORTED)
+       SKIP("NSCalendar not supported\nThe ICU library was not available when GNUstep-base was built")
+ 
 +    /* -startOfDayForDate: is the first moment of the day, where there is
 +     * no midnight or two. */
 +    for (i = 0; i < sizeof(starts) / sizeof(starts[0]); i++)
@@ -1595,171 +1353,9 @@ index 000000000..8c85661b9
 +      "-rangeOfWeekendStartDate:interval:containingDate: a weekend losing"
 +      " an hour");
 +
-+    setup(@"Europe/Berlin", @"de_DE");
-+    {
-+      NSInteger		tokyo[] = { 1, 2024, 12, 31, 8, 30, 15, 3, 5, 4, 5, 1,
-+	2025, 123456716 };
-+
-+      /* 2024-12-30 23:30:15.123456789Z is Tuesday 31 December in Berlin. */
-+      d = D(1735601415.0 + 0.123456789);
-+      c = [cal componentsInTimeZone: [NSTimeZone timeZoneWithName: @"Asia/Tokyo"]
-+			   fromDate: d];
-+      PASS(has(c, NSCalendarUnitEra | NSCalendarUnitYear | NSCalendarUnitMonth
-+	| NSCalendarUnitDay | NSCalendarUnitHour | NSCalendarUnitMinute
-+	| NSCalendarUnitSecond | NSCalendarUnitWeekday
-+	| NSCalendarUnitWeekdayOrdinal | NSCalendarUnitQuarter
-+	| NSCalendarUnitWeekOfMonth | NSCalendarUnitWeekOfYear
-+	| NSCalendarUnitYearForWeekOfYear | NSCalendarUnitNanosecond, tokyo)
-+	&& [[[c calendar] calendarIdentifier] isEqual: @"gregorian"]
-+	&& [[[c timeZone] name] isEqual: @"Asia/Tokyo"]
-+	&& [[[cal timeZone] name] isEqual: @"Europe/Berlin"],
-+	"-componentsInTimeZone:fromDate: gives everything in that time zone");
-+    }
-+
-+    setup(@"UTC", @"en_US");
-+    {
-+      NSInteger		d30[] = { 30 };
-+      NSInteger		md[] = { 1, 1 };
-+      NSInteger		mi[] = { 105 };
-+      NSInteger		yd[] = { 24, 0 };
-+      NSInteger		h[] = { 23 };
-+      NSDateComponents	*a = YMD(2024, 3, 9, 12, 0, 0);
-+      NSDateComponents	*b = YMD(2024, 3, 10, 12, 0, 0);
-+
-+      PASS(has([cal components: NSCalendarUnitDay
-+	fromDateComponents: YMD(2024, 1, 31, X, X, X)
-+	toDateComponents: YMD(2024, 3, 1, X, X, X) options: 0],
-+	NSCalendarUnitDay, d30),
-+	"-components:fromDateComponents:toDateComponents:options: days");
-+      PASS(has([cal components: NSCalendarUnitMonth | NSCalendarUnitDay
-+	fromDateComponents: YMD(2024, 1, 31, X, X, X)
-+	toDateComponents: YMD(2024, 3, 1, X, X, X) options: 0],
-+	NSCalendarUnitMonth | NSCalendarUnitDay, md),
-+	"-components:fromDateComponents:toDateComponents:options: months");
-+      PASS(has([cal components: NSCalendarUnitMinute
-+	fromDateComponents: YMD(X, X, X, 10, 15, X)
-+	toDateComponents: YMD(X, X, X, 12, 0, X) options: 0],
-+	NSCalendarUnitMinute, mi),
-+	"-components:fromDateComponents:toDateComponents:options: times");
-+      PASS(has([cal components: NSCalendarUnitYear | NSCalendarUnitDay
-+	fromDateComponents: YMD(2000, X, X, X, X, X)
-+	toDateComponents: YMD(2024, X, X, X, X, X) options: 0],
-+	NSCalendarUnitYear | NSCalendarUnitDay, yd),
-+	"-components:fromDateComponents:toDateComponents:options: years");
-+      [a setTimeZone: [NSTimeZone timeZoneWithName: @"America/New_York"]];
-+      [b setTimeZone: [NSTimeZone timeZoneWithName: @"America/New_York"]];
-+      PASS(has([cal components: NSCalendarUnitHour
-+	fromDateComponents: a toDateComponents: b options: 0],
-+	NSCalendarUnitHour, h),
-+	"-components:fromDateComponents:toDateComponents:options: uses the"
-+	" components' time zone");
-+    }
-+
-+    PASS(is([cal dateWithEra: 1 year: 2024 month: 2 day: 29 hour: 13
-+      minute: 14 second: 15 nanosecond: 500000000], 1709212455.5),
-+      "-dateWithEra:year:month:day:hour:minute:second:nanosecond:");
-+    PASS(is([cal dateWithEra: 1 year: 2023 month: 2 day: 29 hour: 0
-+      minute: 0 second: 0 nanosecond: 0], 1677628800.0),
-+      "-dateWithEra:year:month:day:hour:minute:second:nanosecond: 29 February"
-+      " 2023 is 1 March");
-+    PASS(is([cal dateWithEra: 1 year: 2024 month: 13 day: 1 hour: 0
-+      minute: 0 second: 0 nanosecond: 0], 1735689600.0),
-+      "-dateWithEra:year:month:day:hour:minute:second:nanosecond: month 13");
-+    PASS(is([cal dateWithEra: 1 year: 2024 month: 1 day: 1 hour: 25
-+      minute: 0 second: 0 nanosecond: 0], 1704157200.0),
-+      "-dateWithEra:year:month:day:hour:minute:second:nanosecond: hour 25");
-+    PASS(is([cal dateWithEra: 0 year: 1 month: 1 day: 1 hour: 0
-+      minute: 0 second: 0 nanosecond: 0], -62167392000.0),
-+      "-dateWithEra:year:month:day:hour:minute:second:nanosecond: 1 BC");
-+    PASS(is([cal dateWithEra: 1 yearForWeekOfYear: 2021 weekOfYear: 1
-+      weekday: 2 hour: 0 minute: 0 second: 0 nanosecond: 0], 1609113600.0),
-+      "-dateWithEra:yearForWeekOfYear:...: Monday of week 1 of 2021");
-+    PASS(is([cal dateWithEra: 1 yearForWeekOfYear: 2021 weekOfYear: 53
-+      weekday: 1 hour: 0 minute: 0 second: 0 nanosecond: 0], 1640476800.0),
-+      "-dateWithEra:yearForWeekOfYear:...: Sunday of week 53 of 2021");
-+    [cal setFirstWeekday: 2];
-+    [cal setMinimumDaysInFirstWeek: 4];
-+    PASS(is([cal dateWithEra: 1 yearForWeekOfYear: 2021 weekOfYear: 1
-+      weekday: 2 hour: 6 minute: 7 second: 8 nanosecond: 0], 1609740428.0),
-+      "-dateWithEra:yearForWeekOfYear:...: ISO week 1 of 2021");
-+    PASS(is([cal dateWithEra: 1 yearForWeekOfYear: 2020 weekOfYear: 53
-+      weekday: 6 hour: 0 minute: 0 second: 0 nanosecond: 0], 1609459200.0),
-+      "-dateWithEra:yearForWeekOfYear:...: ISO week 53 of 2020");
-+    setup(@"America/Sao_Paulo", @"pt_BR");
-+    PASS(is([cal dateWithEra: 1 year: 2017 month: 10 day: 15 hour: 0
-+      minute: 0 second: 0 nanosecond: 0], 1508036400.0),
-+      "-dateWithEra:year:...: a skipped midnight is the moment after");
-+    PASS(is([cal dateWithEra: 1 year: 2017 month: 10 day: 15 hour: 0
-+      minute: 30 second: 0 nanosecond: 0], 1508038200.0),
-+      "-dateWithEra:year:...: a skipped time moves on by the gap");
-+    PASS(is([cal dateWithEra: 1 year: 2018 month: 2 day: 17 hour: 23
-+      minute: 30 second: 0 nanosecond: 0], 1518917400.0),
-+      "-dateWithEra:year:...: a repeated time is the first");
-+    setup(@"America/New_York", @"en_US");
-+    PASS(is([cal dateWithEra: 1 year: 2024 month: 3 day: 10 hour: 2
-+      minute: 30 second: 0 nanosecond: 0], 1710055800.0),
-+      "-dateWithEra:year:...: 02:30 in New York's gap");
-+    PASS(is([cal dateWithEra: 1 year: 2024 month: 11 day: 3 hour: 1
-+      minute: 30 second: 0 nanosecond: 0], 1730611800.0),
-+      "-dateWithEra:year:...: 01:30 in New York's repeated hour is the first");
-+    setup(@"America/Havana", @"es_CU");
-+    PASS(is([cal dateWithEra: 1 year: 2023 month: 11 day: 5 hour: 0
-+      minute: 30 second: 0 nanosecond: 0], 1699158600.0),
-+      "-dateWithEra:year:...: the first of Havana's two 00:30s");
-+
-+    setup(@"America/New_York", @"en_US");
-+    {
-+      struct { NSCalendarUnit unit; NSInteger value; double date;
-+	NSUInteger options; double expected; const char *name; } adds[] = {
-+	{ NSCalendarUnitMonth, 1, 1706720400.0, 0, 1709226000.0,
-+	  "a month from 31 January is 29 February" },
-+	{ NSCalendarUnitDay, 1, 1710003600.0, 0, 1710086400.0,
-+	  "a day keeps the time of day over a gap" },
-+	{ NSCalendarUnitHour, 24, 1710003600.0, 0, 1710090000.0,
-+	  "24 hours over a gap is 25 on the clock" },
-+	{ NSCalendarUnitDay, 1, 1706720400.0, NSCalendarWrapComponents,
-+	  1704128400.0, "a day wrapped from 31 January is 1 January" },
-+	{ NSCalendarUnitMonth, 1, 1734282000.0, NSCalendarWrapComponents,
-+	  1705338000.0, "a month wrapped from December is January" },
-+	{ NSCalendarUnitYear, -1, 1709226000.0, 0, 1677603600.0,
-+	  "a year back from 29 February is 28 February" },
-+	{ NSCalendarUnitWeekOfYear, 2, 1709312400.0, 0, 1710518400.0,
-+	  "two weeks" },
-+	{ NSCalendarUnitWeekday, 3, 1709312400.0, 0, 1709571600.0,
-+	  "three weekdays are three days" },
-+	{ NSCalendarUnitQuarter, 1, 1709312400.0, 0, 1709312400.0,
-+	  "a quarter is not added" },
-+	{ NSCalendarUnitNanosecond, 1500000000, 1709312400.0, 0, 1709312401.5,
-+	  "1500000000 nanoseconds" },
-+	{ NSCalendarUnitSecond, 0, 1709312400.25, 0, 1709312400.25,
-+	  "nothing keeps a fraction of a second" },
-+	{ NSCalendarUnitEra, 1, 1709312400.0, 0, 1709312400.0,
-+	  "an era is not added" },
-+	{ NSCalendarUnitYearForWeekOfYear, 1, 1709312400.0, 0, 1740762000.0,
-+	  "a week-based year" },
-+	{ NSCalendarUnitDay, 1, 1709969400.0, 0, 1710055800.0,
-+	  "a day from 02:30 the day before a gap" },
-+      };
-+
-+      for (i = 0; i < sizeof(adds) / sizeof(adds[0]); i++)
-+	{
-+	  PASS(is([cal dateByAddingUnit: adds[i].unit value: adds[i].value
-+	    toDate: D(adds[i].date) options: adds[i].options],
-+	    adds[i].expected),
-+	    "-dateByAddingUnit:value:toDate:options: %s", adds[i].name);
-+	}
-+    }
-+
-+    PASS(NSEqualRanges([cal minimumRangeOfUnit: NSCalendarUnitDay],
-+      NSMakeRange(1, 28))
-+      && NSEqualRanges([cal minimumRangeOfUnit: NSCalendarUnitHour],
-+      NSMakeRange(0, 24)),
-+      "-minimumRangeOfUnit:");
-+
-+    RELEASE(cal);
-+  END_SET("NSCalendar 10.9 features")
-+  return 0;
-+}
+     setup(@"Europe/Berlin", @"de_DE");
+     {
+       NSInteger		tokyo[] = { 1, 2024, 12, 31, 8, 30, 15, 3, 5, 4, 5, 1,
 diff --git a/Tests/base/NSCalendar/nextDate.m b/Tests/base/NSCalendar/nextDate.m
 new file mode 100644
 index 000000000..3e5c4fb48

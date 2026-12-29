@@ -1,4 +1,4 @@
-From e1211317cd6bc63b4686647a217eb2455f93563b Mon Sep 17 00:00:00 2001
+From 101af08764629fc8c56bfbdbafa577d85ef0eb17 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Wed, 28 Oct 2026 22:57:14 +0500
 Subject: [PATCH] NSWindow: a closing window keeps its controller and delegate
@@ -15,8 +15,10 @@ hidden resets its cursor rectangles at once, and a split view asked its
 released delegate for its divider's rectangle, a crash closing a
 document's window.
 
--close keeps the controller and the delegate in its own pool, released
-when the window has closed.
+-close, for a window released when closed, keeps the controller and the
+delegate in its own pool, released when the window has closed.  A window
+that is not released when closed is still there after -close, and
+nothing changes for it.
 
 Tests/gui/NSWindowController/closeKeepsController.m closes a document
 whose window records, as it is ordered out, whether the controller is
@@ -26,21 +28,24 @@ NSWindowController tests pass as before.
 
 Patch done with help of AI.
 ---
- Source/NSWindow.m                             |  2 +
+ Source/NSWindow.m                             |  5 ++
  .../NSWindowController/closeKeepsController.m | 85 +++++++++++++++++++
- 2 files changed, 87 insertions(+)
+ 2 files changed, 90 insertions(+)
  create mode 100644 Tests/gui/NSWindowController/closeKeepsController.m
 
 diff --git a/Source/NSWindow.m b/Source/NSWindow.m
-index 6f98c438a..c3fa881ee 100644
+index 6f98c438a..723bcaf8f 100644
 --- a/Source/NSWindow.m
 +++ b/Source/NSWindow.m
-@@ -3315,6 +3315,8 @@ release later (unless we're supposed to release ourselves when
+@@ -3315,6 +3315,11 @@ release later (unless we're supposed to release ourselves when
          {
            RETAIN(self);
          }
-+      AUTORELEASE(RETAIN(_windowController));
-+      AUTORELEASE(RETAIN(_delegate));
++      else
++        {
++          AUTORELEASE(RETAIN(_windowController));
++          AUTORELEASE(RETAIN(_delegate));
++        }
  
        [nc postNotificationName: NSWindowWillCloseNotification object: self];
        _f.has_opened = NO;

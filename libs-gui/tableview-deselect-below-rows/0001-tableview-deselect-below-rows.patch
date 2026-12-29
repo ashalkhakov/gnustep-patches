@@ -1,4 +1,4 @@
-From 0b43838ec2e8efec48a8fc17c6fa03e1206c55cb Mon Sep 17 00:00:00 2001
+From a0f56c981651dbe22b49bcc9ea939115ceb4e1cd Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Thu, 29 Oct 2026 09:01:17 +0000
 Subject: [PATCH] NSTableView: fill the clip view, and deselect on a click
@@ -28,16 +28,16 @@ The test puts a two-row table in a taller scroll view: it fills the
 clip view, a click below its rows deselects, and without empty
 selection the row stays selected.
 ---
- Source/NSTableView.m                   |  20 +++--
+ Source/NSTableView.m                   |  23 +++--
  Tests/gui/NSTableView/clickBelowRows.m | 116 +++++++++++++++++++++++++
- 2 files changed, 131 insertions(+), 5 deletions(-)
+ 2 files changed, 130 insertions(+), 9 deletions(-)
  create mode 100644 Tests/gui/NSTableView/clickBelowRows.m
 
 diff --git a/Source/NSTableView.m b/Source/NSTableView.m
-index f1c47dfde..745aeb606 100644
+index 20437b503..4ad6dbfe3 100644
 --- a/Source/NSTableView.m
 +++ b/Source/NSTableView.m
-@@ -3868,6 +3868,16 @@ if (currentRow >= 0 && currentRow < _numberOfRows) \
+@@ -3827,6 +3827,16 @@ - (void) mouseDown: (NSEvent *)theEvent
        oldSelectedRows = [_selectedRows copy];
        lastEvent = theEvent;
  
@@ -54,7 +54,7 @@ index f1c47dfde..745aeb606 100644
        while (done != YES)
  	{
  	  /*
-@@ -4662,7 +4672,7 @@ This method is deprecated, use -columnIndexesInRect:. */
+@@ -4779,7 +4789,7 @@ - (void) setFrame: (NSRect)frameRect
    if ([_super_view respondsToSelector: @selector(documentVisibleRect)])
      {
  			CGFloat rowsHeight = ([self _rowsHeight] + 1);
@@ -63,7 +63,7 @@ index f1c47dfde..745aeb606 100644
  
        if (rowsHeight < docRect.size.height)
  	{
-@@ -4688,7 +4698,7 @@ This method is deprecated, use -columnIndexesInRect:. */
+@@ -4805,7 +4815,7 @@ - (void) setFrameSize: (NSSize)frameSize
    if ([_super_view respondsToSelector: @selector(documentVisibleRect)])
      {
  			CGFloat rowsHeight = ([self _rowsHeight] + 1);
@@ -72,18 +72,23 @@ index f1c47dfde..745aeb606 100644
  
        if (rowsHeight < docRect.size.height)
  	{
-@@ -4707,10 +4717,10 @@ This method is deprecated, use -columnIndexesInRect:. */
+@@ -4824,16 +4834,11 @@ - (void) setFrameSize: (NSSize)frameSize
      }
  }
  
 -- (void) viewWillMoveToSuperview:(NSView *)newSuper
-+- (void) viewDidMoveToSuperview
- {
+-{
 -  [super viewWillMoveToSuperview: newSuper];
 -  /* need to potentially enlarge to fill the documentRect of the clip view */
-+  [super viewDidMoveToSuperview];
+-  [self setFrame: _frame];
+-}
+-
+ - (void) viewDidMoveToSuperview
+ {
+   [super viewDidMoveToSuperview];
 +  /* need to potentially enlarge to fill the clip view */
-   [self setFrame: _frame];
++  [self setFrame: _frame];
+   [self _noteColumnsReachingVisibleWidth];
  }
  
 diff --git a/Tests/gui/NSTableView/clickBelowRows.m b/Tests/gui/NSTableView/clickBelowRows.m
@@ -209,5 +214,5 @@ index 000000000..558fd36cc
 +  return 0;
 +}
 -- 
-2.43.0
+2.50.1 (Apple Git-155)
 

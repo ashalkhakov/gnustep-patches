@@ -105,14 +105,16 @@ libdispatch is built before gnustep-base with its private headers, so that
 base's configure finds the main-queue hooks - build it afterwards and a
 main-queue context's `-performBlock:` silently never runs; `--with-config-file`
 is asked of gnustep-make rather than guessed; the backend gets its version
-fallback symlinks; Opal builds `Source` only and gets its headers directory
+fallback symlinks; on Linux a second backend, `libgnustep-headless`, is
+installed beside it, which draws with cairo and needs no display (a server
+that makes PDFs sets the default `GSBackend` to it); Opal builds `Source` only and gets its headers directory
 created first; corebase gets the `-L` its Objective-C probe needs; the Eau
 theme asks for `-lBlocksRuntime` only if there is one; on Windows the
 prefix carries the ICU DLLs it was built with, and ICU's licence, in its
 `bin`, so that it runs whichever ICU MSYS2 has moved on to.
 
 Every build ends in a `verify` pass - the dispatch hooks, ICU linkage (and on Windows the ICU
-DLLs in the prefix), a backend bundle - and `--verify-only` runs it against a prefix that came from
+DLLs in the prefix), the backend bundles - and `--verify-only` runs it against a prefix that came from
 a cache, because a restored prefix can be wrong in exactly the same ways as
 a fresh one.
 
