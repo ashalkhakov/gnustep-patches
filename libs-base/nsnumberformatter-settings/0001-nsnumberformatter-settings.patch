@@ -1,4 +1,4 @@
-From da2a9d2e910ff79701b18082403c1cf46477461c Mon Sep 17 00:00:00 2001
+From fb3c9cf134e4603627ee2bf23e5a4c7152d48ce9 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Mon, 19 Oct 2026 17:14:08 +0000
 Subject: [PATCH] NSNumberFormatter: implement the settings macOS keeps
@@ -49,14 +49,16 @@ macOS 15 does with each:
 Tests/base/NSNumberFormatter/settings.m checks each against the values
 macOS 15 gives, and that they survive a keyed archive; 53 of its 70
 checks fail without the change.  With it they pass, and so do the
-NSNumberFormatter tests.
+NSNumberFormatter tests.  An ICU before 53 cannot make the last three
+currency styles, so there their checks are hopes; CLDR before 34 writes
+the ISO code without a space, which the check takes too.
 
 Patch done with help of AI.
 ---
  Headers/Foundation/NSNumberFormatter.h  |   6 +-
  Source/NSNumberFormatter.m              | 651 ++++++++++++++++++------
- Tests/base/NSNumberFormatter/settings.m | 278 ++++++++++
- 3 files changed, 773 insertions(+), 162 deletions(-)
+ Tests/base/NSNumberFormatter/settings.m | 284 +++++++++++
+ 3 files changed, 779 insertions(+), 162 deletions(-)
  create mode 100644 Tests/base/NSNumberFormatter/settings.m
 
 diff --git a/Headers/Foundation/NSNumberFormatter.h b/Headers/Foundation/NSNumberFormatter.h
@@ -1120,10 +1122,10 @@ index da83b5cbf..7b40fad7c 100644
  @end
 diff --git a/Tests/base/NSNumberFormatter/settings.m b/Tests/base/NSNumberFormatter/settings.m
 new file mode 100644
-index 000000000..09215404d
+index 000000000..45ca8ac41
 --- /dev/null
 +++ b/Tests/base/NSNumberFormatter/settings.m
-@@ -0,0 +1,278 @@
+@@ -0,0 +1,284 @@
 +#import <Foundation/Foundation.h>
 +#import "Testing.h"
 +#include <math.h>
@@ -1187,6 +1189,7 @@ index 000000000..09215404d
 +  NSAutoreleasePool	*arp = [NSAutoreleasePool new];
 +  NSNumberFormatter	*f;
 +  NSNumberFormatter	*back;
++  NSString		*s;
 +  NSDictionary		*def = one(@"default");
 +  NSNumber		*inf = [NSNumber numberWithDouble: INFINITY];
 +  NSNumber		*ninf = [NSNumber numberWithDouble: -INFINITY];
@@ -1348,14 +1351,19 @@ index 000000000..09215404d
 +    PASS_EQUAL([f stringFromNumber: [NSNumber numberWithDouble: 1234.5]],
 +      @"1,234th", "the ordinal style")
 +    [f setNumberStyle: 8];
-+    PASS_EQUAL([f stringFromNumber: [NSNumber numberWithDouble: 1234.5]],
-+      @"USD 1,234.50", "the currency ISO code style")
++    s = [f stringFromNumber: [NSNumber numberWithDouble: 1234.5]];
++    testHopeful = ([s rangeOfString: @"1,234.50"].location == NSNotFound);
++    PASS([s isEqual: @"USD 1,234.50"] || [s isEqual: @"USD1,234.50"],
++      "the currency ISO code style")
 +    [f setNumberStyle: 9];
-+    PASS_EQUAL([f stringFromNumber: [NSNumber numberWithDouble: 1234.5]],
-+      @"1,234.50 US dollars", "the currency plural style")
++    s = [f stringFromNumber: [NSNumber numberWithDouble: 1234.5]];
++    testHopeful = ([s rangeOfString: @"1,234.50"].location == NSNotFound);
++    PASS_EQUAL(s, @"1,234.50 US dollars", "the currency plural style")
 +    [f setNumberStyle: 10];
-+    PASS_EQUAL([f stringFromNumber: [NSNumber numberWithDouble: 1234.5]],
-+      @"$1,234.50", "the currency accounting style")
++    s = [f stringFromNumber: [NSNumber numberWithDouble: 1234.5]];
++    testHopeful = ([s rangeOfString: @"1,234.50"].location == NSNotFound);
++    PASS_EQUAL(s, @"$1,234.50", "the currency accounting style")
++    testHopeful = NO;
 +    [f setNumberStyle: NSNumberFormatterCurrencyStyle];
 +    [f setCurrencyCode: @"EUR"];
 +    PASS_EQUAL([f currencyCode], @"EUR", "the currency code is set")
