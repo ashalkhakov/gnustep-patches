@@ -41,7 +41,7 @@ repository holds a copy of the patch, only this one.
 | `alert-accessory-view` | libs-gui | test | not sent yet | (none: Logbook will use it from here; its ConnectPanel.xib can go) |
 | `textview-insert-replacement-range` | libs-gui | test | not sent yet | (none: Logbook will use it from here; its #ifdef in LBSelfTest.m goes) |
 | `last-window-closed` | libs-gui | test | not sent yet | (none: Logbook will use it from here; its terminate on the window's close can go) |
-| `tableview-column-autoresizing-style` | libs-gui | test | [#982](https://github.com/gnustep/libs-gui/pull/982), rebased on #1093 (fed3e553c), where the two share `-viewDidMoveToSuperview`, with the review's `-setAutoresizesAllColumnsToFit:` and `-sizeToFit` fix | (none: FreeCoreData uses it from here) |
+| `tableview-column-autoresizing-style` | libs-gui | test | [#982](https://github.com/gnustep/libs-gui/pull/982), rebased on #1093 (fed3e553c), where the two share `-viewDidMoveToSuperview`, with the review's fixes: `-setAutoresizesAllColumnsToFit:`, `-sizeToFit`, overflowing columns and the none style | (none: FreeCoreData uses it from here) |
 | `main-thread-gnu-source` | tools-xctest (danjboyd's fork) | build | [#84](https://github.com/danjboyd/tools-xctest/pull/84) | (none: the stack's xctest) |
 | `xctest-libraries-in-order` | tools-xctest (danjboyd's fork) | build | [#85](https://github.com/danjboyd/tools-xctest/pull/85) | (none: the stack's xctest) |
 | `host-debuggable` | tools-xctest (danjboyd's fork) | test | [#86](https://github.com/danjboyd/tools-xctest/pull/86) | (none: UDCode will use it from here) |
