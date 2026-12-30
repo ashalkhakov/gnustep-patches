@@ -1,4 +1,4 @@
-From a0f56c981651dbe22b49bcc9ea939115ceb4e1cd Mon Sep 17 00:00:00 2001
+From 09304ccb8df488e5244a2587706dc21673d41cb0 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Thu, 29 Oct 2026 09:01:17 +0000
 Subject: [PATCH] NSTableView: fill the clip view, and deselect on a click
@@ -19,8 +19,9 @@ clip view was never enlarged past its own rows.  And
 the old superview.  So the space below the rows belonged to the clip
 view, and a click there never reached the table.
 
-Measure against the clip view's bounds, re-apply the frame once the
-table is in its new superview, and in -mouseDown:, deselect every row
+Measure against the clip view's bounds, and drop the re-apply before the
+move: -viewDidMoveToSuperview tiles the table once it is in its new
+superview, which sets its frame size.  In -mouseDown:, deselect every row
 when a plain click (no Shift or Control) is on no row and an empty
 selection is allowed.
 
@@ -28,16 +29,16 @@ The test puts a two-row table in a taller scroll view: it fills the
 clip view, a click below its rows deselects, and without empty
 selection the row stays selected.
 ---
- Source/NSTableView.m                   |  23 +++--
+ Source/NSTableView.m                   |  21 +++--
  Tests/gui/NSTableView/clickBelowRows.m | 116 +++++++++++++++++++++++++
- 2 files changed, 130 insertions(+), 9 deletions(-)
+ 2 files changed, 128 insertions(+), 9 deletions(-)
  create mode 100644 Tests/gui/NSTableView/clickBelowRows.m
 
 diff --git a/Source/NSTableView.m b/Source/NSTableView.m
-index 20437b503..4ad6dbfe3 100644
+index 643499a..b7ed15b 100644
 --- a/Source/NSTableView.m
 +++ b/Source/NSTableView.m
-@@ -3827,6 +3827,16 @@ - (void) mouseDown: (NSEvent *)theEvent
+@@ -3829,6 +3829,16 @@ - (void) mouseDown: (NSEvent *)theEvent
        oldSelectedRows = [_selectedRows copy];
        lastEvent = theEvent;
  
@@ -54,7 +55,7 @@ index 20437b503..4ad6dbfe3 100644
        while (done != YES)
  	{
  	  /*
-@@ -4779,7 +4789,7 @@ - (void) setFrame: (NSRect)frameRect
+@@ -4804,7 +4814,7 @@ - (void) setFrame: (NSRect)frameRect
    if ([_super_view respondsToSelector: @selector(documentVisibleRect)])
      {
  			CGFloat rowsHeight = ([self _rowsHeight] + 1);
@@ -63,7 +64,7 @@ index 20437b503..4ad6dbfe3 100644
  
        if (rowsHeight < docRect.size.height)
  	{
-@@ -4805,7 +4815,7 @@ - (void) setFrameSize: (NSSize)frameSize
+@@ -4830,7 +4840,7 @@ - (void) setFrameSize: (NSSize)frameSize
    if ([_super_view respondsToSelector: @selector(documentVisibleRect)])
      {
  			CGFloat rowsHeight = ([self _rowsHeight] + 1);
@@ -72,7 +73,7 @@ index 20437b503..4ad6dbfe3 100644
  
        if (rowsHeight < docRect.size.height)
  	{
-@@ -4824,16 +4834,11 @@ - (void) setFrameSize: (NSSize)frameSize
+@@ -4849,13 +4859,6 @@ - (void) setFrameSize: (NSSize)frameSize
      }
  }
  
@@ -86,14 +87,9 @@ index 20437b503..4ad6dbfe3 100644
  - (void) viewDidMoveToSuperview
  {
    [super viewDidMoveToSuperview];
-+  /* need to potentially enlarge to fill the clip view */
-+  [self setFrame: _frame];
-   [self _noteColumnsReachingVisibleWidth];
- }
- 
 diff --git a/Tests/gui/NSTableView/clickBelowRows.m b/Tests/gui/NSTableView/clickBelowRows.m
 new file mode 100644
-index 000000000..558fd36cc
+index 0000000..558fd36
 --- /dev/null
 +++ b/Tests/gui/NSTableView/clickBelowRows.m
 @@ -0,0 +1,116 @@
