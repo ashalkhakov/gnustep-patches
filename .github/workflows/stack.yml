@@ -123,10 +123,11 @@ jobs:
           unset DISPLAY
           defaults write NSGlobalDomain GSBackend libgnustep-headless
           cd "$RUNNER_TEMP/gnustep-sources/libs-back-headless/Tests"
-          gnustep-tests --timeout 300 cairo server || true
+          gnustep-tests --timeout 300 cairo server headless || true
           defaults delete NSGlobalDomain GSBackend
           if grep -q 'Failed\|aborted' tests.sum || ! grep -q 'Passed test.*imageoutput.m' tests.log \
-              || ! grep -q 'Passed test.*servercontract.m' tests.log; then
+              || ! grep -q 'Passed test.*servercontract.m' tests.log \
+              || ! grep -q 'Passed test.*signals.m' tests.log; then
             cat tests.log; exit 1
           fi
 

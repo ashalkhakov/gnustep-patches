@@ -28,6 +28,11 @@ for return rather than raise.
 installs it beside another backend, and the default GSBackend, set to
 libgnustep-headless, picks it.
 
+Loading the backend took SIGTERM and SIGINT from a program that handled
+them, so a server that drew one document no longer stopped as it should.
+It now takes them only where nothing else has.  Tests/headless/signals.m
+fails without that.
+
 Tests/cairo/imageoutput.m draws an image into an image and into a PDF.  It
 fails when windows have no surface.  The tests in Tests/cairo and Tests/server
 pass with DISPLAY unset.
@@ -38,13 +43,15 @@ Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
  Headers/headless/HeadlessServer.h    |   9 +
  Source/cairo/CairoContext.m          |   5 +
  Source/cairo/GNUmakefile             |  16 +-
- Source/cairo/HeadlessCairoSurface.m  |  54 +++++
- Source/headless/HeadlessServer.m     | 293 +++++++++++++++++++++++++--
- Tests/cairo/imageoutput.m            | 147 ++++++++++++++
- 7 files changed, 541 insertions(+), 20 deletions(-)
+ Source/cairo/HeadlessCairoSurface.m  |  54 ++++++
+ Source/headless/HeadlessServer.m     | 310 +++++++++++++++++++++++++++++++--
+ Tests/cairo/imageoutput.m            | 147 ++++++++++++++++
+ Tests/headless/signals.m             |  55 ++++++
+ 8 files changed, 611 insertions(+), 22 deletions(-)
  create mode 100644 Headers/cairo/HeadlessCairoSurface.h
  create mode 100644 Source/cairo/HeadlessCairoSurface.m
  create mode 100644 Tests/cairo/imageoutput.m
+ create mode 100644 Tests/headless/signals.m
 
 diff --git a/Headers/cairo/HeadlessCairoSurface.h b/Headers/cairo/HeadlessCairoSurface.h
 new file mode 100644
@@ -215,7 +222,7 @@ index 0000000..640d8b1
 +
 +@end
 diff --git a/Source/headless/HeadlessServer.m b/Source/headless/HeadlessServer.m
-index 4d6aa1a..4be0f99 100644
+index 4d6aa1a..d0a3635 100644
 --- a/Source/headless/HeadlessServer.m
 +++ b/Source/headless/HeadlessServer.m
 @@ -25,8 +25,14 @@
@@ -233,8 +240,34 @@ index 4d6aa1a..4be0f99 100644
  #include <Foundation/NSValue.h>
  
  #include "headless/HeadlessServer.h"
-@@ -56,60 +62,319 @@ terminate(int sig)
-   signal(SIGINT, terminate);
+@@ -45,6 +51,19 @@ terminate(int sig)
+     }
+ }
+ 
++/* A program with no display is as likely a server as an application, and one
++   that already handles the signal knows how it stops: it is left to it. */
++static void
++terminateOnSignal(int sig)
++{
++  void (*handler)(int) = signal(sig, terminate);
++
++  if (handler != SIG_DFL && handler != SIG_ERR)
++    {
++      signal(sig, handler);
++    }
++}
++
+ @implementation HeadlessServer
+ 
+ /* Initialize AppKit backend */
+@@ -52,64 +71,323 @@ terminate(int sig)
+ {
+   NSDebugLog(@"Initializing GNUstep headless backend.\n");
+   [GSDisplayServer setDefaultServerClass: [HeadlessServer class]];
+-  signal(SIGTERM, terminate);
+-  signal(SIGINT, terminate);
++  terminateOnSignal(SIGTERM);
++  terminateOnSignal(SIGINT);
  }
  
 -- (NSArray *)screenList
@@ -251,7 +284,8 @@ index 4d6aa1a..4be0f99 100644
 +    }
 +  return self;
 +}
-+
+ 
+-  return screens;
 +- (void) dealloc
 +{
 +  if (_windows != NULL)
@@ -262,8 +296,7 @@ index 4d6aa1a..4be0f99 100644
 +}
 +
 +/* ---- the screen: one, that nobody sees ---- */
- 
--  return screens;
++
 +- (NSArray *) screenList
 +{
 +  NSDebugLog(@"GNUstep headless - fetching screen list");
@@ -302,17 +335,17 @@ index 4d6aa1a..4be0f99 100644
 +}
 +
 +- (void) beep
- {
- }
- 
++{
++}
++
 +/* ---- windows: a number, a frame and a level each ---- */
 +
 +static HeadlessWindow *
 +windowNumbered(NSMapTable *windows, int number)
-+{
+ {
 +  return NSMapGet(windows, (void *)(intptr_t)number);
-+}
-+
+ }
+ 
 +static NSRect
 +frameWithExtent(NSRect frame)
 +{
@@ -721,6 +754,67 @@ index 0000000..98923bc
 +}
 +
 +#endif
+diff --git a/Tests/headless/signals.m b/Tests/headless/signals.m
+new file mode 100644
+index 0000000..796e31c
+--- /dev/null
++++ b/Tests/headless/signals.m
+@@ -0,0 +1,55 @@
++/* Tests that loading the headless backend leaves a signal the program already
++ * handles to the program: a server that draws documents stops in its own way
++ * when it is told to.  One that nobody handles terminates the application.
++ *
++ * It needs the headless server to be the backend that is loaded.
++ */
++#import <Foundation/Foundation.h>
++#import "Testing.h"
++
++#import <AppKit/AppKit.h>
++#import <GNUstepGUI/GSDisplayServer.h>
++#include <signal.h>
++
++static void
++ours(int sig)
++{
++}
++
++int
++main(int argc, const char **argv)
++{
++  void (*handler)(int);
++
++  START_SET("signals")
++
++  signal(SIGTERM, ours);
++  signal(SIGINT, SIG_DFL);
++
++  NS_DURING
++    {
++      [NSApplication sharedApplication];
++    }
++  NS_HANDLER
++    {
++      if ([[localException name]
++	isEqualToString: NSInternalInconsistencyException])
++	SKIP("no window server or backend available")
++      else
++	[localException raise];
++    }
++  NS_ENDHANDLER
++
++  if (![NSStringFromClass([GSCurrentServer() class])
++    isEqualToString: @"HeadlessServer"])
++    SKIP("the backend is not the headless one")
++
++  handler = signal(SIGTERM, SIG_IGN);
++  PASS(handler == ours, "a signal the program handles stays the program's");
++  handler = signal(SIGINT, SIG_IGN);
++  PASS(handler != SIG_DFL && handler != ours,
++    "one that nothing handled terminates the application");
++
++  END_SET("signals")
++  return 0;
++}
 -- 
 2.43.0
 
