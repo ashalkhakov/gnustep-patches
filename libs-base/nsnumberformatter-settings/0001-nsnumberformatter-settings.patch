@@ -1,4 +1,4 @@
-From 70ecf67883bf4e3bccee3fb1f1a475da2bfd9f9f Mon Sep 17 00:00:00 2001
+From fb3c9cf134e4603627ee2bf23e5a4c7152d48ce9 Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Mon, 19 Oct 2026 17:14:08 +0000
 Subject: [PATCH] NSNumberFormatter: implement the settings macOS keeps
@@ -49,13 +49,15 @@ macOS 15 does with each:
 Tests/base/NSNumberFormatter/settings.m checks each against the values
 macOS 15 gives, and that they survive a keyed archive; 53 of its 70
 checks fail without the change.  With it they pass, and so do the
-NSNumberFormatter tests.
+NSNumberFormatter tests.  An ICU before 53 cannot make the last three
+currency styles, so there their checks are hopes; CLDR before 34 writes
+the ISO code without a space, which the check takes too.
 
 Patch done with help of AI.
 ---
  Headers/Foundation/NSNumberFormatter.h  |   6 +-
- Source/NSNumberFormatter.m              | 657 ++++++++++++++++++------
- Tests/base/NSNumberFormatter/settings.m | 278 ++++++++++
+ Source/NSNumberFormatter.m              | 651 ++++++++++++++++++------
+ Tests/base/NSNumberFormatter/settings.m | 284 +++++++++++
  3 files changed, 779 insertions(+), 162 deletions(-)
  create mode 100644 Tests/base/NSNumberFormatter/settings.m
 
@@ -77,7 +79,7 @@ index 27144af57..e40336654 100644
  typedef NSUInteger NSNumberFormatterStyle;
  
 diff --git a/Source/NSNumberFormatter.m b/Source/NSNumberFormatter.m
-index da83b5cbf..76ea7da39 100644
+index da83b5cbf..7b40fad7c 100644
 --- a/Source/NSNumberFormatter.m
 +++ b/Source/NSNumberFormatter.m
 @@ -33,6 +33,8 @@
@@ -106,15 +108,18 @@ index da83b5cbf..76ea7da39 100644
    NSMutableDictionary	*_settings
  
  #import "common.h"
-@@ -55,6 +67,7 @@
+@@ -53,8 +65,10 @@
+ #import "Foundation/NSDictionary.h"
+ #import "Foundation/NSError.h"
  #import "Foundation/NSException.h"
++#import "Foundation/FoundationErrors.h"
  #import "Foundation/NSLocale.h"
  #import "Foundation/NSMapTable.h"
 +#import "Foundation/NSNull.h"
  #import "Foundation/NSValue.h"
  #import "Foundation/NSNumberFormatter.h"
  #import "Foundation/NSUserDefaults.h"
-@@ -74,6 +87,8 @@
+@@ -74,6 +88,8 @@
  
  #define BUFFER_SIZE 1024
  
@@ -123,7 +128,7 @@ index da83b5cbf..76ea7da39 100644
  #if GS_USE_ICU == 1
  static inline UNumberFormatStyle
  NSToICUFormatStyle (NSNumberFormatterStyle style)
-@@ -97,6 +112,20 @@
+@@ -97,6 +113,20 @@
        case NSNumberFormatterSpellOutStyle:
          result = UNUM_SPELLOUT;
          break;
@@ -144,15 +149,12 @@ index da83b5cbf..76ea7da39 100644
        case NSNumberFormatterNoStyle:
        default:
          result = UNUM_IGNORE;
-@@ -298,32 +327,23 @@ - (int32_t) attributeForKey: (int)key
+@@ -298,32 +328,20 @@ - (int32_t) attributeForKey: (int)key
    NSAssert(key >= 0
      && key < sizeof(_attributes) / sizeof(*_attributes),
      NSInvalidArgumentException);
 -#if GS_USE_ICU == 1
 -  if (_attributes[key] <= 0)
-+  /* What was set is what is asked for, as on macOS, even where ICU
-+   * adjusts it to agree with another setting.
-+   */
 +  if (_attributes[key] != UNSET_ATTRIBUTE)
      {
 -      _attributes[key] = unum_getAttribute (_formatter, key);
@@ -187,7 +189,7 @@ index da83b5cbf..76ea7da39 100644
  }
  
  - (NSString*) symbolForKey: (int)key
-@@ -369,10 +389,8 @@ - (void) setAttribute: (int32_t)value forKey: (int)key
+@@ -369,10 +387,8 @@ - (void) setAttribute: (int32_t)value forKey: (int)key
    NSAssert(key >= 0
      && key < sizeof(_attributes) / sizeof(*_attributes),
      NSInvalidArgumentException);
@@ -199,7 +201,7 @@ index da83b5cbf..76ea7da39 100644
    unum_setAttribute (_formatter, key, value);
  #endif
    return;
-@@ -380,14 +398,7 @@ - (void) setAttribute: (int32_t)value forKey: (int)key
+@@ -380,14 +396,7 @@ - (void) setAttribute: (int32_t)value forKey: (int)key
  
  - (void) setBool: (BOOL)value forKey: (int)key
  {
@@ -215,7 +217,7 @@ index da83b5cbf..76ea7da39 100644
  }
  
  - (void) setSymbol: (NSString*)value forKey: (int)key
-@@ -436,8 +447,42 @@ - (void) _resetUNumberFormat;
+@@ -436,8 +445,41 @@ - (void) _resetUNumberFormat;
  - (void) _applyFormatAttributes: (NSString*)aFormat;
  - (void) _applyFormatAffixes: (NSString*)aFormat
  		     negative: (BOOL)isNegative;
@@ -229,7 +231,7 @@ index da83b5cbf..76ea7da39 100644
 +formattingError(NSString *description)
 +{
 +  return [NSError errorWithDomain: NSCocoaErrorDomain
-+    code: 2048 // NSFormattingError
++    code: NSFormattingError
 +    userInfo: [NSDictionary dictionaryWithObject: description
 +					  forKey: NSLocalizedDescriptionKey]];
 +}
@@ -241,7 +243,6 @@ index da83b5cbf..76ea7da39 100644
 +    @"The value %C%@%C is invalid.", (unichar)0x201C, string, (unichar)0x201D]);
 +}
 +
-+/* A multiplier ICU can apply itself, as it takes a whole number. */
 +static BOOL
 +integralMultiplier(NSNumber *multiplier, int32_t *value)
 +{
@@ -258,7 +259,7 @@ index da83b5cbf..76ea7da39 100644
  @implementation NSNumberFormatter
  
  #if GS_USE_ICU == 1
-@@ -455,47 +500,57 @@ - (BOOL) allowsFloats
+@@ -455,47 +497,57 @@ - (BOOL) allowsFloats
  - (NSAttributedString*) attributedStringForObjectValue: (id)anObject
  				 withDefaultAttributes: (NSDictionary*)attr
  {
@@ -345,7 +346,7 @@ index da83b5cbf..76ea7da39 100644
  }
  
  - (NSAttributedString*) attributedStringForNil
-@@ -543,6 +598,15 @@ - (id) copyWithZone: (NSZone *)zone
+@@ -543,6 +595,15 @@ - (id) copyWithZone: (NSZone *)zone
  	  {
  	    [GSIVar(o,_textAttributes)[idx] retain];
  	  }
@@ -361,7 +362,7 @@ index da83b5cbf..76ea7da39 100644
        )
  #if GS_USE_ICU == 1
        {
-@@ -583,6 +647,15 @@ - (void) dealloc
+@@ -583,6 +644,15 @@ - (void) dealloc
  	{
  	  [internal->_textAttributes[idx] release];
          }
@@ -377,7 +378,7 @@ index da83b5cbf..76ea7da39 100644
        GS_DESTROY_INTERNAL(NSNumberFormatter)
      }
    [super dealloc];
-@@ -728,15 +801,33 @@ - (BOOL) getObjectValue: (id*)anObject
+@@ -728,15 +798,32 @@ - (BOOL) getObjectValue: (id*)anObject
      || MYBEHAVIOR == NSNumberFormatterBehaviorDefault)
      {
        BOOL result;
@@ -388,7 +389,6 @@ index da83b5cbf..76ea7da39 100644
 -      result = [self getObjectValue: anObject
 +      id value = nil;
 +
-+      /* The whole string must be a number, but for white space around it. */
 +      string = [string stringByTrimmingCharactersInSet:
 +        [NSCharacterSet whitespaceAndNewlineCharacterSet]];
 +      if ([string length] == 0)
@@ -414,14 +414,14 @@ index da83b5cbf..76ea7da39 100644
        
        return result;
      }
-@@ -827,11 +918,15 @@ - (id) init
+@@ -827,11 +914,15 @@ - (id) init
        internal->_locale = RETAIN([NSLocale currentLocale]);
        internal->_style = NSNumberFormatterNoStyle;
  
 -      /* Set all attributes to -1 before resetting the formatter.  When
 -       * resetting them only values < 0 will be skipped.
-+      /* No attribute is set before resetting the formatter, so that the
-+       * ones the style gives are kept.
++      /* Set all attributes to UNSET_ATTRIBUTE before resetting the
++       * formatter.  When resetting them, unset values will be skipped.
         */
        for (idx = 0; idx < MAX_ATTRIBUTES; ++idx)
 -	internal->_attributes[idx] = -1;
@@ -433,7 +433,7 @@ index da83b5cbf..76ea7da39 100644
        
        [self _resetUNumberFormat];
  #if GS_USE_ICU == 1
-@@ -841,9 +936,6 @@ - (id) init
+@@ -841,9 +932,6 @@ - (id) init
  	  return nil;
  	}
  #endif
@@ -443,7 +443,7 @@ index da83b5cbf..76ea7da39 100644
      }  
    return self;
  }
-@@ -1023,12 +1115,38 @@ - (NSNumber*) minimum
+@@ -1023,12 +1111,38 @@ - (NSNumber*) minimum
  
  - (NSString*) negativeFormat
  {
@@ -484,7 +484,7 @@ index da83b5cbf..76ea7da39 100644
  }
  
  - (NSDecimalNumberHandler*) roundingBehavior
-@@ -1041,20 +1159,60 @@ - (void) setAllowsFloats: (BOOL)flag
+@@ -1041,20 +1155,60 @@ - (void) setAllowsFloats: (BOOL)flag
    _allowsFloats = flag;
  }
  
@@ -545,7 +545,7 @@ index da83b5cbf..76ea7da39 100644
  }
  
  - (void) setDecimalSeparator: (NSString*)newSeparator
-@@ -1148,15 +1306,21 @@ - (void) setMinimum: (NSNumber*)aMinimum
+@@ -1148,15 +1302,21 @@ - (void) setMinimum: (NSNumber*)aMinimum
  - (void) setNegativeFormat: (NSString*)aFormat
  {
    GSPrivateFormatterRecord(&internal->_settings, @"negativeFormat", aFormat);
@@ -571,7 +571,7 @@ index da83b5cbf..76ea7da39 100644
  }
  
  - (void) setRoundingBehavior: (NSDecimalNumberHandler*)newRoundingBehavior
-@@ -1216,7 +1380,7 @@ - (NSString*) stringForObjectValue: (id)anObject
+@@ -1216,7 +1376,7 @@ - (NSString*) stringForObjectValue: (id)anObject
    
    // Handle NaN
    nanNumber = [NSDecimalNumber notANumber];
@@ -580,7 +580,7 @@ index da83b5cbf..76ea7da39 100644
      {
        attrStr = [self attributedStringForNotANumber];
        if (attrStr != nil)
-@@ -1237,6 +1401,13 @@ - (NSString*) stringForObjectValue: (id)anObject
+@@ -1237,6 +1397,13 @@ - (NSString*) stringForObjectValue: (id)anObject
          }
        // Fall through to normal formatting if no special zero string is set
      }
@@ -594,7 +594,7 @@ index da83b5cbf..76ea7da39 100644
    
    if (MYBEHAVIOR == NSNumberFormatterBehaviorDefault
      || MYBEHAVIOR == NSNumberFormatterBehavior10_4)
-@@ -1265,6 +1436,14 @@ - (NSString*) stringForObjectValue: (id)anObject
+@@ -1265,6 +1432,14 @@ - (NSString*) stringForObjectValue: (id)anObject
         * revisit this code when they have been.
         */
        UChar buffer[BUFFER_SIZE];
@@ -609,7 +609,7 @@ index da83b5cbf..76ea7da39 100644
        
        /* FIXME: What to do with unsigned types?
         *
-@@ -1654,61 +1833,19 @@ - (NSString *) stringFromNumber: (NSNumber *)number
+@@ -1654,61 +1829,19 @@ - (NSString *) stringFromNumber: (NSNumber *)number
  
  - (NSNumber *) numberFromString: (NSString *)string
  {
@@ -677,7 +677,7 @@ index da83b5cbf..76ea7da39 100644
  - (void) setFormatterBehavior: (NSNumberFormatterBehavior)behavior
  {
    if (NSNumberFormatterBehavior10_4 == behavior
-@@ -1797,17 +1934,11 @@ - (NSLocale *) locale
+@@ -1797,17 +1930,11 @@ - (NSLocale *) locale
  - (void) setRoundingIncrement: (NSNumber *) number
  {
    GSPrivateFormatterRecord(&internal->_settings, @"roundingIncrement", number);
@@ -698,7 +698,7 @@ index da83b5cbf..76ea7da39 100644
  }
  
  - (NSNumber *) roundingIncrement
-@@ -1848,12 +1979,13 @@ - (NSUInteger) formatWidth
+@@ -1848,12 +1975,13 @@ - (NSUInteger) formatWidth
  - (void) setMultiplier: (NSNumber *) number
  {
    GSPrivateFormatterRecord(&internal->_settings, @"multiplier", number);
@@ -714,7 +714,7 @@ index da83b5cbf..76ea7da39 100644
  }
  
  
-@@ -1915,55 +2047,62 @@ - (NSString *) exponentSymbol
+@@ -1915,55 +2043,62 @@ - (NSString *) exponentSymbol
  - (void) setZeroSymbol: (NSString *) string
  {
    GSPrivateFormatterRecord(&internal->_settings, @"zeroSymbol", string);
@@ -789,7 +789,7 @@ index da83b5cbf..76ea7da39 100644
  }
  
  
-@@ -1981,7 +2120,7 @@ - (NSString *) currencySymbol
+@@ -1981,7 +2116,7 @@ - (NSString *) currencySymbol
  - (void) setCurrencyCode: (NSString *) string
  {
    GSPrivateFormatterRecord(&internal->_settings, @"currencyCode", string);
@@ -798,7 +798,7 @@ index da83b5cbf..76ea7da39 100644
  }
  
  - (NSString *) currencyCode
-@@ -2051,60 +2190,69 @@ - (void) setTextAttributesForZero: (NSDictionary *) newAttributes
+@@ -2051,60 +2186,69 @@ - (void) setTextAttributesForZero: (NSDictionary *) newAttributes
  {
    GSPrivateFormatterRecord(&internal->_settings, @"textAttributesForZero",
      newAttributes);
@@ -878,7 +878,7 @@ index da83b5cbf..76ea7da39 100644
  }
  
  
-@@ -2352,6 +2500,55 @@ - (BOOL) getObjectValue: (out id *) anObject
+@@ -2352,6 +2496,54 @@ - (BOOL) getObjectValue: (out id *) anObject
            result = NO;
          }
      }
@@ -896,7 +896,6 @@ index da83b5cbf..76ea7da39 100644
 +      id	special = nil;
 +      NSString	*symbol = nil;
 +
-+      /* The strings this formatter gives for special values read back. */
 +      if ([s isEqual: [self zeroSymbol]])
 +        {
 +          special = genDec ? [NSDecimalNumber zero]
@@ -934,7 +933,7 @@ index da83b5cbf..76ea7da39 100644
    
    return result;
  #else
-@@ -2360,6 +2557,7 @@ - (BOOL) getObjectValue: (out id *) anObject
+@@ -2360,6 +2552,7 @@ - (BOOL) getObjectValue: (out id *) anObject
  }
  
  
@@ -942,7 +941,7 @@ index da83b5cbf..76ea7da39 100644
  - (void) setUsesSignificantDigits: (BOOL)flag
  {
    GSPrivateFormatterRecord(&internal->_settings, @"usesSignificantDigits",
-@@ -2431,12 +2629,12 @@ - (void) setPartialStringValidationEnabled: (BOOL) enabled
+@@ -2431,12 +2624,12 @@ - (void) setPartialStringValidationEnabled: (BOOL) enabled
  {
    GSPrivateFormatterRecord(&internal->_settings, @"partialStringValidationEnabled",
      [NSNumber numberWithBool: enabled]);
@@ -957,7 +956,7 @@ index da83b5cbf..76ea7da39 100644
  }
  
  
-@@ -2482,7 +2680,46 @@ - (void) _resetUNumberFormat
+@@ -2482,7 +2675,45 @@ - (void) _resetUNumberFormat
    if (U_FAILURE(err))
      {
        internal->_formatter = NULL;
@@ -966,7 +965,6 @@ index da83b5cbf..76ea7da39 100644
 +    }
 +  if (NSNumberFormatterNoStyle == internal->_style)
 +    {
-+      /* What macOS gives a formatter with no style. */
 +      unum_setAttribute (internal->_formatter, UNUM_MAX_FRACTION_DIGITS, 0);
 +      unum_setAttribute (internal->_formatter, UNUM_MAX_INTEGER_DIGITS, 42);
 +      unum_setAttribute (internal->_formatter, UNUM_GROUPING_USED, 0);
@@ -1005,7 +1003,7 @@ index da83b5cbf..76ea7da39 100644
    // Reset all properties
    for (idx = 0; idx < MAX_SYMBOLS; ++idx)
      {
-@@ -2517,12 +2754,28 @@ - (void) _resetUNumberFormat
+@@ -2517,12 +2748,28 @@ - (void) _resetUNumberFormat
  
    for (idx = 0; idx < MAX_ATTRIBUTES; ++idx)
      {
@@ -1023,7 +1021,7 @@ index da83b5cbf..76ea7da39 100644
 +
 +      if (NO == integralMultiplier(internal->_multiplier, &m))
 +        {
-+          m = 1;	// -stringForObjectValue: and parsing scale by it
++          m = 1;
 +        }
 +      unum_setAttribute (internal->_formatter, UNUM_MULTIPLIER, m);
 +    }
@@ -1035,7 +1033,7 @@ index da83b5cbf..76ea7da39 100644
  #else
    return;
  #endif
-@@ -2730,4 +2983,86 @@ - (void) _applyFormatAffixes: (NSString*)aFormat
+@@ -2730,4 +2977,86 @@ - (void) _applyFormatAffixes: (NSString*)aFormat
  #endif
  }
  
@@ -1124,10 +1122,10 @@ index da83b5cbf..76ea7da39 100644
  @end
 diff --git a/Tests/base/NSNumberFormatter/settings.m b/Tests/base/NSNumberFormatter/settings.m
 new file mode 100644
-index 000000000..09215404d
+index 000000000..45ca8ac41
 --- /dev/null
 +++ b/Tests/base/NSNumberFormatter/settings.m
-@@ -0,0 +1,278 @@
+@@ -0,0 +1,284 @@
 +#import <Foundation/Foundation.h>
 +#import "Testing.h"
 +#include <math.h>
@@ -1191,6 +1189,7 @@ index 000000000..09215404d
 +  NSAutoreleasePool	*arp = [NSAutoreleasePool new];
 +  NSNumberFormatter	*f;
 +  NSNumberFormatter	*back;
++  NSString		*s;
 +  NSDictionary		*def = one(@"default");
 +  NSNumber		*inf = [NSNumber numberWithDouble: INFINITY];
 +  NSNumber		*ninf = [NSNumber numberWithDouble: -INFINITY];
@@ -1352,14 +1351,19 @@ index 000000000..09215404d
 +    PASS_EQUAL([f stringFromNumber: [NSNumber numberWithDouble: 1234.5]],
 +      @"1,234th", "the ordinal style")
 +    [f setNumberStyle: 8];
-+    PASS_EQUAL([f stringFromNumber: [NSNumber numberWithDouble: 1234.5]],
-+      @"USD 1,234.50", "the currency ISO code style")
++    s = [f stringFromNumber: [NSNumber numberWithDouble: 1234.5]];
++    testHopeful = ([s rangeOfString: @"1,234.50"].location == NSNotFound);
++    PASS([s isEqual: @"USD 1,234.50"] || [s isEqual: @"USD1,234.50"],
++      "the currency ISO code style")
 +    [f setNumberStyle: 9];
-+    PASS_EQUAL([f stringFromNumber: [NSNumber numberWithDouble: 1234.5]],
-+      @"1,234.50 US dollars", "the currency plural style")
++    s = [f stringFromNumber: [NSNumber numberWithDouble: 1234.5]];
++    testHopeful = ([s rangeOfString: @"1,234.50"].location == NSNotFound);
++    PASS_EQUAL(s, @"1,234.50 US dollars", "the currency plural style")
 +    [f setNumberStyle: 10];
-+    PASS_EQUAL([f stringFromNumber: [NSNumber numberWithDouble: 1234.5]],
-+      @"$1,234.50", "the currency accounting style")
++    s = [f stringFromNumber: [NSNumber numberWithDouble: 1234.5]];
++    testHopeful = ([s rangeOfString: @"1,234.50"].location == NSNotFound);
++    PASS_EQUAL(s, @"$1,234.50", "the currency accounting style")
++    testHopeful = NO;
 +    [f setNumberStyle: NSNumberFormatterCurrencyStyle];
 +    [f setCurrencyCode: @"EUR"];
 +    PASS_EQUAL([f currencyCode], @"EUR", "the currency code is set")

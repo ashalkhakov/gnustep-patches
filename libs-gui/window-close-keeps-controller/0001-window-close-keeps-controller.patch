@@ -1,4 +1,4 @@
-From 101af08764629fc8c56bfbdbafa577d85ef0eb17 Mon Sep 17 00:00:00 2001
+From c191dc155b6ba3c6fd2e344ba3c3194cec6bbb3e Mon Sep 17 00:00:00 2001
 From: Artyom Shalkhakov <artyom.shalkhakov@gmail.com>
 Date: Wed, 28 Oct 2026 22:57:14 +0500
 Subject: [PATCH] NSWindow: a closing window keeps its controller and delegate
@@ -13,50 +13,52 @@ still had it for their delegate (a split view's, an outline's), and
 ordering out may ask them: on Windows a window losing focus as it is
 hidden resets its cursor rectangles at once, and a split view asked its
 released delegate for its divider's rectangle, a crash closing a
-document's window.
+document's window.  A window that is not released when closed keeps
+itself until -close ends, but not its controller or delegate, so a
+controller without a document that autoreleases itself from the close
+notification, as NSWindowController's -setDocument: suggests, went the
+same way.
 
--close, for a window released when closed, keeps the controller and the
-delegate in its own pool, released when the window has closed.  A window
-that is not released when closed is still there after -close, and
-nothing changes for it.
+-close keeps the controller and the delegate in its own pool, released
+when the window has closed, whether or not the window is released when
+closed.
 
-Tests/gui/NSWindowController/closeKeepsController.m closes a document
-whose window records, as it is ordered out, whether the controller is
-still there.  Without the change it is not (one check fails); with it,
-it is, and it goes once the window has closed.  The other NSWindow and
-NSWindowController tests pass as before.
+Tests/gui/NSWindowController/closeKeepsController.m closes a document,
+and a window not released when closed whose controller, its delegate,
+autoreleases itself in -windowWillClose:; each window records, as it is
+ordered out, whether its controller is still there.  Without the change
+neither is; with it, both are, and they go once the window has closed.
 
 Patch done with help of AI.
 ---
- Source/NSWindow.m                             |  5 ++
- .../NSWindowController/closeKeepsController.m | 85 +++++++++++++++++++
- 2 files changed, 90 insertions(+)
+ Source/NSWindow.m                             |   2 +
+ .../NSWindowController/closeKeepsController.m | 126 ++++++++++++++++++
+ 2 files changed, 128 insertions(+)
  create mode 100644 Tests/gui/NSWindowController/closeKeepsController.m
 
 diff --git a/Source/NSWindow.m b/Source/NSWindow.m
-index 6f98c438a..723bcaf8f 100644
+index 6f98c438a..c3fa881ee 100644
 --- a/Source/NSWindow.m
 +++ b/Source/NSWindow.m
-@@ -3315,6 +3315,11 @@ release later (unless we're supposed to release ourselves when
+@@ -3315,6 +3315,8 @@ release later (unless we're supposed to release ourselves when
          {
            RETAIN(self);
          }
-+      else
-+        {
-+          AUTORELEASE(RETAIN(_windowController));
-+          AUTORELEASE(RETAIN(_delegate));
-+        }
++      AUTORELEASE(RETAIN(_windowController));
++      AUTORELEASE(RETAIN(_delegate));
  
        [nc postNotificationName: NSWindowWillCloseNotification object: self];
        _f.has_opened = NO;
 diff --git a/Tests/gui/NSWindowController/closeKeepsController.m b/Tests/gui/NSWindowController/closeKeepsController.m
 new file mode 100644
-index 000000000..b1d039e6c
+index 000000000..80f996537
 --- /dev/null
 +++ b/Tests/gui/NSWindowController/closeKeepsController.m
-@@ -0,0 +1,85 @@
-+/* A document's window controller is still there when its closing window
-+   is ordered out, and goes once the window has closed. */
+@@ -0,0 +1,126 @@
++/* A window controller is still there when its closing window is ordered
++   out, and goes once the window has closed: a document's, and one without
++   a document that autoreleases itself when its window will close, its
++   window not released when closed. */
 +#import "Testing.h"
 +#import <Foundation/NSAutoreleasePool.h>
 +#import <Foundation/NSGeometry.h>
@@ -89,6 +91,16 @@ index 000000000..b1d039e6c
 +  orderedOut++;
 +  goneWhenOrderedOut = goneWhenOrderedOut || controllerGone;
 +  [super orderOut: sender];
++}
++@end
++
++@interface SelfReleasingController : WatchedController
++@end
++
++@implementation SelfReleasingController
++- (void) windowWillClose: (NSNotification *)aNotification
++{
++  [self autorelease];
 +}
 +@end
 +
@@ -133,6 +145,35 @@ index 000000000..b1d039e6c
 +    PASS(goneWhenOrderedOut == NO,
 +      "its controller is still there when it is ordered out")
 +    RELEASE(document);
++    [arp release];
++    PASS(controllerGone, "and goes once the window has closed")
++  }
++
++  controllerGone = NO;
++  orderedOut = 0;
++  goneWhenOrderedOut = NO;
++  {
++    NSAutoreleasePool		*arp = [NSAutoreleasePool new];
++    WatchingWindow		*window;
++    SelfReleasingController	*controller;
++
++    window = [[WatchingWindow alloc]
++      initWithContentRect: NSMakeRect(0, 0, 200, 120)
++		styleMask: NSTitledWindowMask
++		  backing: NSBackingStoreBuffered
++		    defer: NO];
++    controller = [[SelfReleasingController alloc] initWithWindow: window];
++    [window setDelegate: controller];
++    RELEASE(window);
++    [window orderFront: nil];
++    PASS([window isReleasedWhenClosed] == NO,
++      "a window without a document is not released when closed")
++
++    [controller close];
++    PASS(orderedOut > 0, "the window is ordered out as it closes")
++    PASS(goneWhenOrderedOut == NO,
++      "a controller that autoreleases itself when its window will close"
++      " is still there when the window is ordered out")
 +    [arp release];
 +    PASS(controllerGone, "and goes once the window has closed")
 +  }

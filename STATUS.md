@@ -23,7 +23,7 @@ repository holds a copy of the patch, only this one.
 | `framework-dll-install-build-dir` | tools-make | none (NOTES.md has the reproduction) | not sent yet | (none: UDCodeKit's Windows install uses it from here) |
 | `keyed-archive-value-classes` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
 | `nsdateformatter-settings` | libs-base | test | not sent yet; held: rfm's check in Tests/base/NSDateFormatter/general.m (#593) has a default formatter parse "24:00:00", which macOS's strict default refuses; to be asked first. Also open: on Windows (ICU 78.3) a lenient "MM" parse of "13" gives 2001-01-01 00:00:02, with or without it; ICU alone gives 00:00:00 | (none: ORMKit's apps use it from here) |
-| `nsnumberformatter-settings` | libs-base | test | not sent yet | (none: ORMKit's apps use it from here) |
+| `nsnumberformatter-settings` | libs-base | test | [#1009](https://github.com/gnustep/libs-base/pull/1009) | (none: ORMKit's apps use it from here) |
 | `nscalendar-modern-api` | libs-base | test | split at rfm's request, each building on the one before: [#984](https://github.com/gnustep/libs-base/pull/984) merged as 86e89255b (2026-12-20), [#985](https://github.com/gnustep/libs-base/pull/985) merged as 54e1e1010 (2026-12-22), [#986](https://github.com/gnustep/libs-base/pull/986) merged as 171ccc2cf (2026-12-22), [#987](https://github.com/gnustep/libs-base/pull/987) merged as 788de20aa (2026-12-23), [#988](https://github.com/gnustep/libs-base/pull/988) merged as ffba6aac6 (2026-12-23); the 10.9 methods and searches, split into five more: making dates and components [#1001](https://github.com/gnustep/libs-base/pull/1001) merged as 7b9f4b7c3 (2026-12-27), start of day and comparison to a unit [#1008](https://github.com/gnustep/libs-base/pull/1008); weekends, the searches, enumeration and setting not sent yet | (none: LogBook uses it from here) |
 | `popover-placement` | libs-gui | test | not sent yet | (none: UDCodeKit places its own child windows meanwhile) |
 | `arraycontroller-arrange-eagerly` | libs-gui | test | not sent yet | (none: Logbook's LBEntityController will drop its workaround) |
@@ -41,7 +41,7 @@ repository holds a copy of the patch, only this one.
 | `alert-accessory-view` | libs-gui | test | not sent yet | (none: Logbook will use it from here; its ConnectPanel.xib can go) |
 | `textview-insert-replacement-range` | libs-gui | test | not sent yet | (none: Logbook will use it from here; its #ifdef in LBSelfTest.m goes) |
 | `last-window-closed` | libs-gui | test | not sent yet | (none: Logbook will use it from here; its terminate on the window's close can go) |
-| `tableview-column-autoresizing-style` | libs-gui | test | [#982](https://github.com/gnustep/libs-gui/pull/982) | (none: FreeCoreData uses it from here) |
+| `tableview-column-autoresizing-style` | libs-gui | test | [#982](https://github.com/gnustep/libs-gui/pull/982), rebased on #1093 (fed3e553c), where the two share `-viewDidMoveToSuperview`, with the review's fixes: `-setAutoresizesAllColumnsToFit:`, `-sizeToFit`, overflowing columns, the none style and columns given after placing | (none: FreeCoreData uses it from here) |
 | `main-thread-gnu-source` | tools-xctest (danjboyd's fork) | build | [#84](https://github.com/danjboyd/tools-xctest/pull/84) | (none: the stack's xctest) |
 | `xctest-libraries-in-order` | tools-xctest (danjboyd's fork) | build | [#85](https://github.com/danjboyd/tools-xctest/pull/85) | (none: the stack's xctest) |
 | `host-debuggable` | tools-xctest (danjboyd's fork) | test | [#86](https://github.com/danjboyd/tools-xctest/pull/86) | (none: UDCode will use it from here) |
@@ -105,7 +105,7 @@ repository holds a copy of the patch, only this one.
 | `gpbs-auto-stop` | libs-back | test | not sent yet | (none: RDLKit's designer tests use it from here) |
 | `headless-cairo` | libs-back | test | not sent yet | (none: LogBook's server will print labels with it from here) |
 | `workspace-open-url-quietly` | libs-gui | test | not sent yet | (none: every app uses it from here) |
-| `tableview-deselect-below-rows` | libs-gui | test | not sent yet (goes on top of #982) | (none: UDQuakeTools uses it from here) |
+| `tableview-deselect-below-rows` | libs-gui | test | [#1100](https://github.com/gnustep/libs-gui/pull/1100) | (none: UDQuakeTools uses it from here) |
 | `splitview-adjust-last-subview` | libs-gui | test | not sent yet | (none: FreeCoreData's ModelBuilder uses it from here) |
 | `predicate-editor-criteria` | libs-gui | test | not sent yet | (none: FreeCoreData's ModelBuilder uses it from here) |
 | `popup-button-state-image` | libs-gui | test | not sent yet | (none: every app with a pop-up from a nib uses it from here) |
