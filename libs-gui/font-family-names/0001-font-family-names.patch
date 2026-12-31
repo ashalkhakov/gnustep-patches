@@ -35,19 +35,22 @@ enumerated families do not carry full names, and taking it is harmless.
 The replacements for Helvetica and Courier still apply when no family
 answers.
 
+The initialiser holds the class's lock while it looks: it is let go before
+the font is made by the other name, or no other thread gets a font again.
+
 The test takes the system font's family, asks for it by family name in
 two cases and for its bold face by full name in two cases, and for a name
 nothing has.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- Source/NSFont.m               | 83 +++++++++++++++++++++++++++++++++
- Tests/gui/NSFont/familyname.m | 88 +++++++++++++++++++++++++++++++++++
- 2 files changed, 171 insertions(+)
+ Source/NSFont.m               |  84 ++++++++++++++++++++++++++
+ Tests/gui/NSFont/familyname.m | 128 ++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 212 insertions(+)
  create mode 100644 Tests/gui/NSFont/familyname.m
 
 diff --git a/Source/NSFont.m b/Source/NSFont.m
-index 2cbb83565..f1a9a4126 100644
+index 1966248..b62a3d3 100644
 --- a/Source/NSFont.m
 +++ b/Source/NSFont.m
 @@ -28,6 +28,8 @@
@@ -59,7 +62,7 @@ index 2cbb83565..f1a9a4126 100644
  #import <Foundation/NSAffineTransform.h>
  #import <Foundation/NSCoder.h>
  #import <Foundation/NSDictionary.h>
-@@ -192,6 +194,72 @@ Font sizes list with (none) default to NSFontSize.
+@@ -192,6 +194,72 @@ newKeyForFont(NSString *name, const CGFloat *matrix, BOOL screenFont, int role)
  
    </unit> */
    
@@ -132,7 +135,7 @@ index 2cbb83565..f1a9a4126 100644
  @implementation NSFont
  
  /* Class variables*/
-@@ -863,6 +931,21 @@ - (id) initWithName: (NSString*)name
+@@ -886,6 +954,22 @@ static void setNSFont(NSString *key, NSFont *font)
        fontInfo = RETAIN([GSFontInfo fontInfoForFontName: fontName
                                                   matrix: fontMatrix
                                               screenFont: screen]);
@@ -145,6 +148,7 @@ index 2cbb83565..f1a9a4126 100644
 +              DESTROY(fontName);
 +              DESTROY(key);
 +              RELEASE(self);
++              [classLock unlock];
 +              return [placeHolder initWithName: postScriptName
 +                                        matrix: fontMatrix
 +                                    screenFont: screen
@@ -156,10 +160,10 @@ index 2cbb83565..f1a9a4126 100644
            NSString *replacementFontName = [self _replacementFontName];
 diff --git a/Tests/gui/NSFont/familyname.m b/Tests/gui/NSFont/familyname.m
 new file mode 100644
-index 000000000..69f5cb3b6
+index 0000000..a4d7163
 --- /dev/null
 +++ b/Tests/gui/NSFont/familyname.m
-@@ -0,0 +1,88 @@
+@@ -0,0 +1,128 @@
 +/* +fontWithName:size: takes the name of a family or the full name of a face
 + * as well as a PostScript name, as on macOS: "Arial" is ArialMT, the
 + * family's regular face, "Arial Bold" is Arial-BoldMT, and either may be in
@@ -167,12 +171,35 @@ index 000000000..69f5cb3b6
 + * installed has gives nil.
 + *
 + * The family is whichever the system font belongs to.
++ *
++ * Fonts are asked for from any thread: a font found by its family's name
++ * leaves no lock held that a second thread would wait for.
 + */
 +#include "Testing.h"
 +#include <Foundation/Foundation.h>
 +#include <AppKit/NSApplication.h>
 +#include <AppKit/NSFont.h>
 +#include <AppKit/NSFontManager.h>
++
++@interface FontAsker : NSObject
++{
++@public
++  NSConditionLock *answered;
++}
++- (void) ask: (id)unused;
++@end
++
++@implementation FontAsker
++- (void) ask: (id)unused
++{
++  CREATE_AUTORELEASE_POOL(pool);
++
++  [NSFont systemFontOfSize: 17];
++  [answered lock];
++  [answered unlockWithCondition: 1];
++  RELEASE(pool);
++}
++@end
 +
 +int
 +main(int argc, char **argv, char **env)
@@ -211,6 +238,23 @@ index 000000000..69f5cb3b6
 +    "its regular face");
 +  PASS([[fm availableFonts] containsObject: [f fontName]],
 +    "named by its PostScript name");
++
++  {
++    FontAsker *asker = [FontAsker new];
++    BOOL done;
++
++    asker->answered = [[NSConditionLock alloc] initWithCondition: 0];
++    [NSThread detachNewThreadSelector: @selector(ask:)
++                             toTarget: asker
++                           withObject: nil];
++    done = [asker->answered lockWhenCondition: 1
++      beforeDate: [NSDate dateWithTimeIntervalSinceNow: 10.0]];
++    PASS(done, "another thread gets a font after it");
++    if (done)
++      {
++        [asker->answered unlock];
++      }
++  }
 +
 +  f = [NSFont fontWithName: [family uppercaseString] size: 12];
 +  PASS(f != nil && [[f familyName] isEqualToString: family],
